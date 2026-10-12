@@ -37,6 +37,17 @@ export const IncomeImpact = ({ result, inputs }) => {
     result.monthlyData > 0 && { name: 'Datos', value: result.monthlyData, color: '#7a6e5e' },
     result.monthlyCarWash > 0 && { name: 'Lavado', value: result.monthlyCarWash, color: '#0e6b6b' },
     result.monthlyTips > 0 && { name: 'Propinas', value: result.monthlyTips, color: '#3a7d44' },
+    result.monthlyParking > 0 && {
+      name: 'Estacionamiento',
+      value: result.monthlyParking,
+      color: '#5a6b7a',
+    },
+    result.monthlyTolls > 0 && { name: 'Casetas', value: result.monthlyTolls, color: '#7a4f2a' },
+    result.monthlyVerification > 0 && {
+      name: 'Verificación',
+      value: result.monthlyVerification,
+      color: '#4a6b3a',
+    },
     result.monthlyMisc > 0 && { name: 'Misceláneos', value: result.monthlyMisc, color: '#9c6b1f' },
     result.monthlyAccess > 0 && {
       name: 'Accesorios',

@@ -85,9 +85,29 @@ export const MC_VARIATIONS = [
     min: 0,
   },
   {
+    key: 'tireSetCost',
+    group: 'costs',
+    label: 'llantas',
+    spread: '±20%',
+    rel: 0.2,
+    min: 0,
+  },
+  {
     key: 'monthlyInsurance',
     group: 'costs',
     label: 'seguro mensual',
+    spread: '±15%',
+    rel: 0.15,
+    min: 0,
+  },
+  // Insurance varies in BOTH modes. If only monthlyInsurance moved, a car set up
+  // with insurance as a % of its value (as the presets do) would enter the
+  // simulation with a fixed premium and the uncertainty band would come out
+  // artificially narrow.
+  {
+    key: 'insurancePctOfValue',
+    group: 'costs',
+    label: 'seguro (% del valor)',
     spread: '±15%',
     rel: 0.15,
     min: 0,

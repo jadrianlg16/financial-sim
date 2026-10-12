@@ -32,12 +32,12 @@ const markdownFor = ({ R, inputs }) =>
 
 describe('buildRecommendation', () => {
   it('calls a feasible part-time plan viable', () => {
-    const { R, inputs } = run();
+    const { R, inputs } = run({ operationMode: 'uber-breakeven' });
     expect(buildRecommendation(R, inputs, null)).toMatchObject({ level: 'ok' });
   });
 
   it('flags a plan that does not fit the available hours', () => {
-    const { R, inputs } = run({ maxHoursPerDay: 1 });
+    const { R, inputs } = run({ operationMode: 'uber-breakeven', maxHoursPerDay: 1 });
     expect(buildRecommendation(R, inputs, null)).toMatchObject({
       level: 'bad',
       title: 'Inviable con la capacidad disponible',
@@ -70,6 +70,19 @@ describe('report text', () => {
     });
     expect(paragraphs).toHaveLength(4);
     expect(paragraphs[3]).toContain('Al final del año 2029');
+  });
+
+  it('lists parking, tolls and inspection in the monthly costs only when they are entered', () => {
+    const narrativeOf = ({ R, inputs }) =>
+      buildNarrative(R, inputs, {
+        car: 'Auto de prueba',
+        city: 'Monterrey',
+        vehicleLabel: 'Gasolina',
+        yearEnd: 2029,
+      })[1];
+    expect(narrativeOf(run())).not.toContain('estacionamiento');
+    const withExtras = run({ parkingMonthly: 1000, tollsMonthly: 500, verificationAnnual: 1200 });
+    expect(narrativeOf(withExtras)).toContain('estacionamiento, casetas y verificación ($1,600)');
   });
 
   it('includes the key figures in the Markdown export', () => {

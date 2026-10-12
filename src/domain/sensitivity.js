@@ -13,8 +13,14 @@ export function buildSensKeys(inputs) {
     { key: 'uberKmPerTrip', label: 'Km por viaje', delta: 0.2, uberOnly: true },
     { key: 'interestRate', label: 'Tasa de interés', delta: 0.2 },
     { key: 'carPrice', label: 'Precio del auto', delta: 0.15 },
-    { key: 'monthlyInsurance', label: 'Seguro', delta: 0.25 },
+    // The premium that drives the cost depends on the insurance mode: moving the
+    // monthly amount would do nothing when insurance is a % of the car's value.
+    inputs.insuranceMode === 'pctOfValue'
+      ? { key: 'insurancePctOfValue', label: 'Seguro', delta: 0.25 }
+      : { key: 'monthlyInsurance', label: 'Seguro', delta: 0.25 },
     { key: 'annualMaintenance', label: 'Mantenimiento', delta: 0.3 },
+    { key: 'personalKmDaily', label: 'Km que manejas', delta: 0.3 },
+    { key: 'tireSetCost', label: 'Llantas', delta: 0.3 },
     { key: 'monthlyRefrendo', label: 'Refrendo', delta: 0.3 },
     { key: 'miscellaneous', label: 'Misceláneos', delta: 0.4 },
     { key: 'depreciationRate', label: 'Depreciación', delta: 0.25 },

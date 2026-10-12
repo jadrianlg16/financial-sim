@@ -31,7 +31,12 @@ export const DEFAULT_INPUTS = {
   leaseTermMonths: 48,
   leaseKmCapYear: 20000,
   leaseExcessKmFee: 3,
-  operationMode: 'uber-breakeven',
+  // Operation mode. The default is 'no-uber': the base case is "I want to buy a
+  // car for myself" and the point is to see everything it costs to own. The Uber
+  // modes ('uber-breakeven' / 'uber-target-profit') and all their variables are
+  // intact; they are just no longer the starting point. Switching mode also moves
+  // the assumptions that depend on commercial use (see operationMode.js).
+  operationMode: 'no-uber',
   monthlyProfitTarget: 5000,
   city: 'mty',
   cityName: 'Monterrey',
@@ -47,7 +52,7 @@ export const DEFAULT_INPUTS = {
   tripsPerHour: 3,
   maxHoursPerDay: 8,
   workDaysPerMonth: 22,
-  personalKmDaily: 20,
+  personalKmDaily: 40,
   uberWearFactor: 0.3,
   uberKmPerTrip: 8,
   fuelPrice: 24.5,
@@ -59,7 +64,7 @@ export const DEFAULT_INPUTS = {
   // is charged at public stations, which cost more than the home rate.
   publicChargeFraction: 0.15,
   publicChargePrice: 8.0,
-  monthlyInsurance: 2000,
+  monthlyInsurance: 1250,
   annualMaintenance: 8000,
   monthlyRefrendo: 500,
   dataPlan: 400,
@@ -69,7 +74,18 @@ export const DEFAULT_INPUTS = {
   insurancePctOfValue: 0.045,
   carWash: 800,
   carWashTips: 400,
-  miscellaneous: 2000,
+  miscellaneous: 800,
+  // Ownership costs that used to hide inside 'miscellaneous'. They are separate
+  // because they vary a lot by city and by car, and so they show up in the cost
+  // structure instead of sitting in an opaque cushion.
+  parkingMonthly: 0, // fixed parking or garage rent (home or office)
+  tollsMonthly: 0, // recurring tolls
+  verificationAnnual: 0, // emissions inspection per year (varies by state)
+  // Tires get their own cost per km. The base maintenance covers services and
+  // consumables; tires are a large, stepped expense that differs hugely between a
+  // compact and a sports car, so they are modeled apart.
+  tireSetCost: 9000,
+  tireLifeKm: 50000,
   accessories: 100,
   toxicologyReport: 400,
   uberCertification: 900,

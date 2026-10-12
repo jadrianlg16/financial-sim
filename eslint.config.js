@@ -11,7 +11,7 @@ export default [
   react.configs.flat['jsx-runtime'],
   reactHooks.configs.flat.recommended,
   {
-    files: ['**/*.{js,jsx}'],
+    files: ['**/*.{js,jsx,mjs}'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
@@ -28,7 +28,7 @@ export default [
     },
   },
   {
-    files: ['test/**/*.js', '*.config.js'],
+    files: ['test/**/*.js', 'scripts/**/*.mjs', '*.config.js'],
     languageOptions: { globals: globals.node },
   },
   // Last, so formatting is left entirely to Prettier.

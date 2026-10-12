@@ -201,13 +201,19 @@ export function buildNarrative(result, inputs, { car, city, vehicleLabel, yearEn
         `(examen toxicológico ${fmtMXN(inputs.toxicologyReport)} y certificación inicial Uber ` +
         `${fmtMXN(inputs.uberCertification)}) que se desembolsan una sola vez al inicio.`
       : '';
+  // Only mentioned when the user entered them, so the listed items add up to the total.
+  const ownershipExtrasDesc =
+    result.monthlyOwnershipExtras > 0
+      ? `estacionamiento, casetas y verificación (${fmtMXN(result.monthlyOwnershipExtras)}), `
+      : '';
   const costs = [
     `Para evaluar el proyecto en ${city}, consideramos costos mensuales operativos de ` +
       `${fmtMXN(result.monthlyOpCosts)} que incluyen ${energyWord} (${fmtMXN(result.monthlyFuel)}), ` +
       `seguro (${fmtMXN(result.monthlyIns)}), refrendo/tenencia (${fmtMXN(result.monthlyRefrendo)}), ` +
       `mantenimiento ligado a kilometraje (${fmtMXN(result.monthlyMaint)}), ` +
       `datos móviles (${fmtMXN(result.monthlyData)}), lavado (${fmtMXN(result.monthlyCarWash)}), ` +
-      `propinas (${fmtMXN(result.monthlyTips)}), misceláneos (${fmtMXN(result.monthlyMisc)}) ` +
+      `propinas (${fmtMXN(result.monthlyTips)}), ${ownershipExtrasDesc}` +
+      `misceláneos (${fmtMXN(result.monthlyMisc)}) ` +
       `y accesorios (${fmtMXN(result.monthlyAccess)})`,
     financed ? `, más la mensualidad del auto de ${fmtMXN(result.monthlyPayment)}` : '',
     `, resultando en un total mensual de ${fmtMXN(result.monthlyTotalOperative)}.`,

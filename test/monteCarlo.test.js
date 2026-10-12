@@ -19,14 +19,24 @@ describe('randomNormal', () => {
 });
 
 describe('MC_VARIATIONS', () => {
-  it('lists 15 distinct scenario inputs, each with a spread to show on screen', () => {
+  it('lists 17 distinct scenario inputs, each with a spread to show on screen', () => {
     const keys = MC_VARIATIONS.map((v) => v.key);
-    expect(new Set(keys).size).toBe(15);
+    expect(new Set(keys).size).toBe(17);
     for (const v of MC_VARIATIONS) {
       expect(DEFAULT_INPUTS).toHaveProperty(v.key);
       expect(v.spread).toMatch(/^±/);
       expect((v.rel != null) !== (v.abs != null)).toBe(true);
     }
+  });
+});
+
+describe('MC_VARIATIONS for the cost of owning', () => {
+  it('varies the tires and both ways of pricing the insurance', () => {
+    const keys = MC_VARIATIONS.map((v) => v.key);
+    expect(keys).toEqual(expect.arrayContaining(['tireSetCost', 'monthlyInsurance']));
+    // Insurance as a % of the value is what the car presets use; if it did not
+    // vary, their uncertainty band would be artificially narrow.
+    expect(keys).toContain('insurancePctOfValue');
   });
 });
 
@@ -56,11 +66,28 @@ describe('runMonteCarlo', () => {
   });
 
   it('pins a seeded run of the default scenario (guards the order of random draws)', () => {
+    // The default is owning the car: no trips, so the result is the net cost.
     const mc = runMonteCarlo(DEFAULT_INPUTS, 1000, { rng: seededRng(2026), year: 2026 });
     expect(mc.feasibleRate).toBe(1);
-    expect(mc.be.p10).toBeCloseTo(128.6408, 4);
-    expect(mc.be.p50).toBeCloseTo(155.0825, 4);
-    expect(mc.be.p90).toBeCloseTo(193.1305, 4);
+    expect(mc.be).toEqual({ p10: 0, p50: 0, p90: 0, mean: 0 });
+    expect(mc.net.p10).toBeCloseTo(-541889.83, 2);
+    expect(mc.net.p50).toBeCloseTo(-501225.09, 2);
+    expect(mc.net.p90).toBeCloseTo(-453303.66, 2);
+    expect(mc.totalLossProb).toBeCloseTo(1 - (1 - 0.015) ** 4, 12);
+  });
+
+  it('pins a seeded run of the Uber break-even scenario', () => {
+    const uber = {
+      ...DEFAULT_INPUTS,
+      operationMode: 'uber-breakeven',
+      monthlyInsurance: 2000,
+      miscellaneous: 2000,
+    };
+    const mc = runMonteCarlo(uber, 1000, { rng: seededRng(2026), year: 2026 });
+    expect(mc.feasibleRate).toBe(1);
+    expect(mc.be.p10).toBeCloseTo(142.7032, 4);
+    expect(mc.be.p50).toBeCloseTo(176.6501, 4);
+    expect(mc.be.p90).toBeCloseTo(219.9009, 4);
     expect(mc.totalLossProb).toBeCloseTo(1 - (1 - 0.015) ** 4, 12);
   });
 

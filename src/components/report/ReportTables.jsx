@@ -119,6 +119,12 @@ export const ReportTables = ({ result, inputs, yearEnd, car, vehicleLabel, break
           <td>Lavado + propinas mensual</td>
           <td className="num">{fmtMXN(result.monthlyCarWash + result.monthlyTips)}</td>
         </tr>
+        {result.monthlyOwnershipExtras > 0 && (
+          <tr>
+            <td>Estacionamiento, casetas y verificación mensual</td>
+            <td className="num">{fmtMXN(result.monthlyOwnershipExtras)}</td>
+          </tr>
+        )}
         <tr>
           <td>Misceláneos mensual</td>
           <td className="num">{fmtMXN(result.monthlyMisc)}</td>

@@ -4,20 +4,28 @@ import { Group } from '../ui/Group.jsx';
 import { Info } from '../ui/Info.jsx';
 import { Segmented } from '../ui/Segmented.jsx';
 import { TIPS } from '../../content/tips.js';
-import { fmtPct } from '../../domain/format.js';
+import { fmtMXN, fmtN, fmtPct } from '../../domain/format.js';
 import { powertrainOf } from './powertrain.js';
 
 // Personal use and wear, and recurring costs: energy for the powertrain,
-// insurance, maintenance, refrendo (annual registration) and other monthly costs.
+// insurance, maintenance, tires, parking, tolls, inspection, refrendo (annual
+// registration) and other monthly costs. When the only goal is to cost owning
+// the car, the kilometres driven are shown in Basic mode too: they are the
+// biggest driver of the cost per km.
 export const CostGroups = ({ inputs, set, mode }) => {
   const { usesElectricDrive, usesLiquidFuel } = powertrainOf(inputs);
+  const ownershipOnly = inputs.operationMode === 'no-uber';
   return (
     <>
-      {mode === 'advanced' && (
+      {(mode === 'advanced' || ownershipOnly) && (
         <Group
           icon={Building2}
-          title="Uso personal y desgaste"
-          blurb="Si usarás el auto también para tu vida normal (no Uber), agrégalo aquí."
+          title={ownershipOnly ? 'Cuánto manejas' : 'Uso personal y desgaste'}
+          blurb={
+            ownershipOnly
+              ? 'Es la variable que más mueve el costo: de aquí salen gasolina, servicios y llantas, y con ella el costo por kilómetro.'
+              : 'Si usarás el auto también para tu vida normal (no Uber), agrégalo aquí.'
+          }
         >
           <Field
             label="Km personales/día"
@@ -26,7 +34,8 @@ export const CostGroups = ({ inputs, set, mode }) => {
             max={200}
             step={1}
             onChange={(v) => set('personalKmDaily', v)}
-            suffix="km/día (no Uber)"
+            suffix={`≈ ${fmtN(inputs.personalKmDaily * 360)} km/año`}
+            info={TIPS.personalKm}
           />
           {inputs.operationMode !== 'no-uber' && (
             <Field
@@ -164,8 +173,8 @@ export const CostGroups = ({ inputs, set, mode }) => {
         {inputs.operationMode !== 'no-uber' && (
           <div className="field-note">
             ⚠️ Si usas el auto para Uber, muchas aseguradoras exigen una{' '}
-            <strong>póliza comercial</strong> más cara que la de un auto particular. Por eso el
-            default ya está en $2,000/mes.
+            <strong>póliza comercial</strong> más cara que la de un auto particular. Por eso al
+            activar un modo Uber el seguro sube de $1,250 a $2,000/mes.
           </div>
         )}
         <Field
@@ -175,11 +184,69 @@ export const CostGroups = ({ inputs, set, mode }) => {
           max={60000}
           step={500}
           onChange={(v) => set('annualMaintenance', v)}
-          suffix="MXN/año a 20,000 km"
+          suffix="MXN/año a 20,000 km (sin llantas)"
           info={TIPS.maintenance}
         />
         {mode === 'advanced' && (
           <>
+            <Field
+              label="Juego de llantas (4)"
+              value={inputs.tireSetCost}
+              min={0}
+              max={80000}
+              step={500}
+              onChange={(v) => set('tireSetCost', v)}
+              suffix="MXN el juego"
+              info={TIPS.tires}
+            />
+            <Field
+              label="Vida del juego de llantas"
+              value={inputs.tireLifeKm}
+              min={10000}
+              max={100000}
+              step={1000}
+              onChange={(v) => set('tireLifeKm', v)}
+              suffix={
+                inputs.tireLifeKm > 0
+                  ? `${fmtMXN(inputs.tireSetCost / inputs.tireLifeKm, 2)}/km en llantas`
+                  : 'sin costo de llantas'
+              }
+              info={TIPS.tires}
+            />
+            <Field
+              label="Estacionamiento / pensión"
+              value={inputs.parkingMonthly}
+              min={0}
+              max={8000}
+              step={100}
+              onChange={(v) => set('parkingMonthly', v)}
+              suffix={inputs.parkingMonthly > 0 ? 'MXN/mes' : 'Opcional · 0 si estacionas gratis'}
+              info={TIPS.parking}
+            />
+            <Field
+              label="Casetas / peajes"
+              value={inputs.tollsMonthly}
+              min={0}
+              max={8000}
+              step={100}
+              onChange={(v) => set('tollsMonthly', v)}
+              suffix={inputs.tollsMonthly > 0 ? 'MXN/mes' : 'Opcional · 0 si no usas autopista'}
+              info={TIPS.tolls}
+            />
+            <Field
+              label="Verificación vehicular"
+              value={inputs.verificationAnnual}
+              min={0}
+              max={5000}
+              step={50}
+              onChange={(v) => set('verificationAnnual', v)}
+              suffix={
+                inputs.verificationAnnual > 0
+                  ? `MXN/año (${fmtMXN(inputs.verificationAnnual / 12)}/mes)`
+                  : 'Opcional · 0 en estados sin verificación'
+              }
+              info={TIPS.verification}
+            />
             <Field
               label="Refrendo / Tenencia"
               value={inputs.monthlyRefrendo}

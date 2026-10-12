@@ -57,3 +57,27 @@ reporte como en las gráficas de gasto de largo plazo.
 La investigación asistida por IA debe llenar **todas** las variables y **citar una
 fuente por cada dato**, para que el usuario pueda verificar la información en
 lugar de confiar en el modelo.
+
+## 5) El caso base es tener el auto
+
+El simulador abre en **«Sólo tener el auto»** (sin Uber): la pregunta por defecto es
+cuánto cuesta de verdad tener ese auto. Los modos Uber y todas sus variables y
+ecuaciones siguen igual en el mismo selector; sólo dejaron de ser el punto de
+partida.
+
+- Al entrar a un modo Uber se mueven los supuestos que sí dependen del uso comercial
+  (seguro de $1,250 a $2,000 al mes con póliza comercial; misceláneos de $800 a
+  $2,000), y al volver se revierten, pero sólo mientras el valor siga en su default,
+  igual que el cambio entre nuevo y usado. Los defaults de la sección 4 aplican, por
+  tanto, a los modos Uber.
+- Costos de tenencia que antes no existían o se escondían: **llantas** con costo por
+  km propio (juego y vida en km), **estacionamiento**, **casetas** y **verificación
+  vehicular** como campos separados de los misceláneos.
+- Los **km que manejas** se ven también en modo Básico cuando sólo se cuesta tener el
+  auto, y entran a la sensibilidad junto con las llantas.
+- Cada auto preconfigurado trae su depreciación, su seguro (como % anual del valor),
+  su servicio y sus llantas, en vez de compartir los mismos supuestos. Los autos que
+  México no vende nuevos (GR86, Supra 2.0, Prius Prime) se incluyen con precio
+  estimado y se rotulan así en el nombre del preset.
+- Monte Carlo y sensibilidad mueven también el seguro cuando se captura como % del
+  valor, para que la banda de incertidumbre no salga artificialmente angosta.

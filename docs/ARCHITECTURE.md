@@ -24,6 +24,7 @@ src/
   theme/theme.css     color variables, layout and component styles (imported by main.jsx)
   storage/            localStorage read helpers
 test/                 Vitest suites for domain/ and report/reportText.js
+scripts/              command-line tools that import domain/ (projections.mjs)
 ```
 
 The dependency rule is one-directional:
@@ -50,7 +51,7 @@ a script, or a future server without dragging a rendering framework along.
 | Module | Responsibility |
 |---|---|
 | `constants.js` | Car presets, city presets, powertrain types, chart colors |
-| `defaults.js` | `DEFAULT_INPUTS` — the starting scenario |
+| `defaults.js` | `DEFAULT_INPUTS` — the starting scenario: owning the car, with no Uber income |
 | `year.js` | `currentYear()` and `projectionYear()` — the only code that reads the clock |
 | `format.js` | MXN / number / percent formatters and numeric guards (`clamp`, `positive`, …) |
 | `finance.js` | Loan math: `pmt`, amortization tables (standard and balloon), `npv`, `irr`, `solvePeriodicRate`, `equivalentAnnualCost` |
@@ -61,7 +62,8 @@ a script, or a future server without dragging a rendering framework along.
 | `monteCarlo.js` | `MC_VARIATIONS` (what varies and by how much), `randomNormal` and `runMonteCarlo` — repeats `calculate()` over randomized inputs (3,000 runs by default in the Monte Carlo tab, 800 for the report's risk band) |
 | `aiCase.js` | Builds the research prompt; parses, validates and applies an imported JSON case |
 | `inputSchema.js` | Allowed option values, `INPUT_LIMITS` (horizon ≤ 30 years, loan and lease terms ≤ 120 months), text limits, and the checks for saved inputs, imported sources and source URLs |
-| `compare.js` | Car-preset application (shared by the sidebar and the comparison tab), cloning, max cars |
+| `compare.js` | Car-preset application (shared by the sidebar and the comparison tab), including each preset's own depreciation, insurance, servicing and tire assumptions; cloning, max cars |
+| `operationMode.js` | `applyOperationModeTo`: switches between owning the car and the Uber modes, moving the commercial-use assumptions (insurance, miscellaneous) only while they still hold their defaults |
 | `carDisplay.js` | Human-readable car name from inputs |
 
 ### `calculate()`
@@ -72,7 +74,7 @@ needs from the earlier ones:
 | Stage | Produces |
 |---|---|
 | `financingStage` | Down payment, amount financed, loan / balloon / lease terms, PV and FV of the credit |
-| `operatingCostStage` | Energy and maintenance cost per km, fixed monthly costs, day-one cash |
+| `operatingCostStage` | Energy, maintenance and tire cost per km, fixed monthly costs (including parking, tolls and inspection), day-one cash |
 | `liquidationStage` | Market value at the horizon, sale price net of selling costs, live debt, terminal recovery |
 | `breakEvenStage` | Net contribution of one trip under the tax regime, trips per month to cover the plan |
 | `usageStage` | Kilometres, energy and maintenance implied by those trips |
@@ -135,7 +137,7 @@ explanation should not mean touching a component.
 `npm test` runs Vitest in Node; nothing needs a browser or the network.
 
 - **Characterization snapshots** (`test/calculate.characterization.test.js`) pin the
-  complete output of `calculate()` for the seven input sets in
+  complete output of `calculate()` for the eight input sets in
   `test/fixtures/scenarios.js`, one JSON file per scenario under
   `test/__snapshots__/calculate/`. `test/helpers/serialize.js` keeps key order and
   spells out `NaN`, `±Infinity`, `-0` and `undefined`, which `JSON.stringify` would

@@ -1,10 +1,12 @@
 // Input sets for the calculate() characterization snapshots.
 //
 // BASE is a frozen copy of DEFAULT_INPUTS at the time the snapshots were
-// captured, so later changes to the app defaults do not silently rewrite the
-// expected outputs. Each scenario overrides it to reach a different branch of
-// the model: powertrain, new vs. used, purchase and finance type, operation
-// mode, tax regime, depreciation method and insurance mode.
+// captured (Uber break-even mode, no tires, parking, tolls or inspection), so
+// later changes to the app defaults do not silently rewrite the expected
+// outputs. Each scenario overrides it to reach a different branch of the model:
+// powertrain, new vs. used, purchase and finance type, operation mode, tax
+// regime, depreciation method, insurance mode, and the tire and ownership-extra
+// costs.
 
 export const SNAPSHOT_YEAR = 2026;
 
@@ -95,7 +97,8 @@ const BASE = Object.freeze({
 
 export const SCENARIOS = [
   {
-    // The app's starting scenario: new gasoline car, standard loan, break-even mode.
+    // The app's original starting scenario: new gasoline car, standard loan,
+    // break-even mode.
     name: 'gasoline-new-loan-breakeven',
     inputs: { ...BASE },
   },
@@ -220,6 +223,36 @@ export const SCENARIOS = [
       uberCommission: 0.4,
       uberKmPerTrip: 16,
       horizonYears: 3,
+    },
+  },
+  {
+    // The cost of owning a car, which is the app's starting scenario today: a new
+    // hybrid with its own depreciation, insurance as a % of its value, servicing
+    // and tires, plus parking, tolls and the yearly emissions inspection, and no
+    // ride-hailing.
+    name: 'hybrid-new-ownership-extras-no-uber',
+    inputs: {
+      ...BASE,
+      carPreset: 'corolla_hybrid',
+      carPrice: 524400,
+      vehicleType: 'hybrid',
+      kmpl: 22,
+      operationMode: 'no-uber',
+      personalKmDaily: 40,
+      monthlyInsurance: 1250,
+      miscellaneous: 800,
+      depreciationRate: 0.15,
+      insuranceMode: 'pctOfValue',
+      insurancePctOfValue: 0.035,
+      annualMaintenance: 8000,
+      tireSetCost: 9000,
+      tireLifeKm: 50000,
+      parkingMonthly: 1500,
+      tollsMonthly: 600,
+      verificationAnnual: 1200,
+      acquisitionFees: 8000,
+      sellingCostPct: 0.03,
+      horizonYears: 5,
     },
   },
   {

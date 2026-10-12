@@ -19,7 +19,7 @@ import { currentYear, projectionYear } from './year.js';
 // runs in named stages; each one receives only what it needs from the earlier
 // ones:
 //   1. financingStage     down payment, amount financed, loan/balloon/lease, PV/FV
-//   2. operatingCostStage per-km costs (energy, maintenance), monthly fixed costs, day-one cash
+//   2. operatingCostStage per-km costs (energy, maintenance, tires), monthly fixed costs, day-one cash
 //   3. liquidationStage   sale value at the horizon minus the remaining debt
 //   4. breakEvenStage     net contribution per trip and trips/month to cover the plan
 //   5. usageStage         km, energy and maintenance those trips imply
@@ -164,8 +164,16 @@ function operatingCostStage(
     refEnergyOverHorizon += calculateEnergyCost(inputs, REF_KM, y).cost;
   const energyCostPerKm = refEnergyOverHorizon / years / REF_KM;
 
-  // The base maintenance is spread per km; each Uber km also costs the extra wear factor.
-  const maintCostPerKm = nonNegative(inputs.annualMaintenance) / ASSUMED_BASE_KM_YEAR;
+  // Tires: a set costs tireSetCost and lasts tireLifeKm, so it adds its own cost
+  // per km. It is kept apart from the base maintenance because the gap between a
+  // compact and a sports car is large (performance tires cost 3-4x) and because
+  // it is a stepped expense, not an annual service. A life of 0 means no tire cost.
+  const tireLifeKm = nonNegative(inputs.tireLifeKm);
+  const tireCostPerKm = tireLifeKm > 0 ? nonNegative(inputs.tireSetCost) / tireLifeKm : 0;
+  // The base maintenance (services, without tires) is spread per km; each Uber km
+  // also costs the extra wear factor.
+  const serviceCostPerKm = nonNegative(inputs.annualMaintenance) / ASSUMED_BASE_KM_YEAR;
+  const maintCostPerKm = serviceCostPerKm + tireCostPerKm;
   const maintCostPerUberKm = maintCostPerKm * (1 + nonNegative(inputs.uberWearFactor));
 
   // Insurance: a fixed amount, or an annual % of the depreciated value at the start
@@ -189,6 +197,12 @@ function operatingCostStage(
   const monthlyTips = isUberMode ? nonNegative(inputs.carWashTips) : 0;
   const monthlyMisc = nonNegative(inputs.miscellaneous);
   const monthlyAccess = isUberMode ? nonNegative(inputs.accessories) : 0;
+  // Ownership costs that used to live inside 'miscellaneous', kept apart so the
+  // cost structure shows them: they change a lot by city and by car.
+  const monthlyParking = nonNegative(inputs.parkingMonthly);
+  const monthlyTolls = nonNegative(inputs.tollsMonthly);
+  const monthlyVerification = nonNegative(inputs.verificationAnnual) / 12; // entered per year
+  const monthlyOwnershipExtras = monthlyParking + monthlyTolls + monthlyVerification;
 
   // Energy and maintenance for the personal km do not depend on the trips.
   const personalEnergyMonthly = personalMonthlyKm * energyCostPerKm;
@@ -202,6 +216,7 @@ function operatingCostStage(
     monthlyTips +
     monthlyMisc +
     monthlyAccess +
+    monthlyOwnershipExtras +
     personalEnergyMonthly +
     personalMaintMonthly;
 
@@ -219,6 +234,8 @@ function operatingCostStage(
     energyCostPerKm,
     maintCostPerKm,
     maintCostPerUberKm,
+    tireCostPerKm,
+    serviceCostPerKm,
     insuranceMode,
     insurancePctOfValue,
     insuranceAnnualForYear,
@@ -229,6 +246,10 @@ function operatingCostStage(
     monthlyTips,
     monthlyMisc,
     monthlyAccess,
+    monthlyParking,
+    monthlyTolls,
+    monthlyVerification,
+    monthlyOwnershipExtras,
     monthlyFixedNonKm,
     oneTimeUberCosts,
     acquisitionFees,
@@ -381,6 +402,7 @@ function usageStage(
     monthlyTips,
     monthlyMisc,
     monthlyAccess,
+    monthlyOwnershipExtras,
     monthlyPayment,
   },
 ) {
@@ -416,7 +438,8 @@ function usageStage(
     monthlyCarWash +
     monthlyTips +
     monthlyMisc +
-    monthlyAccess;
+    monthlyAccess +
+    monthlyOwnershipExtras;
   const monthlyTotalOperative = monthlyOpCosts + monthlyPayment;
 
   return {
@@ -537,6 +560,7 @@ function cashflowStage(inputs, ctx) {
     monthlyTips,
     monthlyMisc,
     monthlyAccess,
+    monthlyOwnershipExtras,
     upfrontCash,
     sellingCostPct,
     terminalRecovery,
@@ -610,7 +634,14 @@ function cashflowStage(inputs, ctx) {
     const yearRepair = owned ? repairReserveYear(y) : 0;
     const yearMaint = monthlyMaint * 12 * infl + yearRepair + leaseKmPenaltyYear;
     const yearOther =
-      (monthlyData + monthlyCarWash + monthlyTips + monthlyMisc + monthlyAccess) * 12 * infl;
+      (monthlyData +
+        monthlyCarWash +
+        monthlyTips +
+        monthlyMisc +
+        monthlyAccess +
+        monthlyOwnershipExtras) *
+      12 *
+      infl;
     const yearUpfront = y === 1 ? upfrontCash : 0;
     totalRepairReserve += yearRepair;
     cCar += yearPayment + yearUpfront;
@@ -821,6 +852,12 @@ const RESULT_KEYS = [
   'monthlyTips',
   'monthlyMisc',
   'monthlyAccess',
+  'monthlyParking',
+  'monthlyTolls',
+  'monthlyVerification',
+  'monthlyOwnershipExtras',
+  'tireCostPerKm',
+  'serviceCostPerKm',
   'monthlyOpCosts',
   'monthlyTotalOperative',
   'monthlyFixedNonKm',

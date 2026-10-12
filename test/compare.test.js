@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyCarPresetTo, cloneInputs } from '../src/domain/compare.js';
+import { CAR_PRESETS } from '../src/domain/constants.js';
 import { DEFAULT_INPUTS } from '../src/domain/defaults.js';
+import { OPTIONS } from '../src/domain/inputSchema.js';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -46,6 +48,70 @@ describe('applyCarPresetTo', () => {
     const prev = { ...DEFAULT_INPUTS };
     applyCarPresetTo(prev, 'mg_zs_ev');
     expect(prev).toEqual(DEFAULT_INPUTS);
+  });
+
+  it("loads the car's own depreciation, insurance, servicing and tires", () => {
+    expect(applyCarPresetTo(DEFAULT_INPUTS, 'mazda_mx5')).toMatchObject({
+      carPrice: 546900,
+      kmpl: 14,
+      depreciationRate: 0.12,
+      insuranceMode: 'pctOfValue',
+      insurancePctOfValue: 0.045,
+      annualMaintenance: 11000,
+      tireSetCost: 14000,
+      tireLifeKm: 40000,
+    });
+    // A performance car depreciates, insures and wears tires differently from a
+    // hybrid compact: that is the point of carrying them in the preset.
+    const hybrid = applyCarPresetTo(DEFAULT_INPUTS, 'corolla_hybrid');
+    const supra = applyCarPresetTo(DEFAULT_INPUTS, 'supra_30_fe');
+    expect(supra.tireSetCost / supra.tireLifeKm).toBeGreaterThan(
+      3 * (hybrid.tireSetCost / hybrid.tireLifeKm),
+    );
+    expect(supra.insurancePctOfValue).toBeGreaterThan(hybrid.insurancePctOfValue);
+  });
+
+  it('leaves the assumptions alone for a preset that does not define them', () => {
+    const next = applyCarPresetTo(DEFAULT_INPUTS, 'kia_k3');
+    for (const key of [
+      'depreciationRate',
+      'insuranceMode',
+      'insurancePctOfValue',
+      'annualMaintenance',
+      'tireSetCost',
+      'tireLifeKm',
+    ])
+      expect(next[key]).toBe(DEFAULT_INPUTS[key]);
+  });
+
+  it('sets up a plug-in hybrid preset with its battery', () => {
+    expect(applyCarPresetTo(DEFAULT_INPUTS, 'prius_prime')).toMatchObject({
+      vehicleType: 'hybrid',
+      plugInHybrid: true,
+      kmPerKwh: 6.2,
+      batteryCapacityKwh: 13.6,
+    });
+  });
+});
+
+describe('CAR_PRESETS', () => {
+  const withAssumptions = Object.entries(CAR_PRESETS).filter(([, c]) => c.insPct != null);
+
+  it('gives every preset with ownership assumptions all of them', () => {
+    expect(withAssumptions.length).toBeGreaterThanOrEqual(7);
+    for (const [, c] of withAssumptions)
+      for (const field of ['dep', 'insPct', 'maint', 'tireCost', 'tireKm'])
+        expect(c[field]).toBeGreaterThan(0);
+  });
+
+  it('explains the price of a car that is not sold new in Mexico', () => {
+    const notSold = Object.values(CAR_PRESETS).filter((c) => c.mxAvailable === false);
+    expect(notSold.length).toBeGreaterThanOrEqual(1);
+    for (const c of notSold) expect(c.note).toMatch(/ESTIMADO|AGOTADO/);
+  });
+
+  it('is accepted as a saved preset', () => {
+    expect(OPTIONS.carPreset).toEqual(expect.arrayContaining(['mazda_mx5', 'prius_prime']));
   });
 });
 

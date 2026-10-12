@@ -14,7 +14,17 @@ export const TIPS = {
     '<strong>Costo mensual total.</strong> Todo lo que cuesta tener el auto cada mes: mensualidad + combustible + seguro + mantenimiento + extras.',
   wear: '<strong>Desgaste por Uber.</strong> Recargo extra de mantenimiento por cada km manejado en Uber. NO es fijo: el costo total de desgaste crece automáticamente si haces más viajes, más horas o más km por viaje, porque eso aumenta los km de Uber. Este % sólo fija qué tan caro es cada km de Uber frente a un km personal.',
   maintenance:
-    '<strong>Mantenimiento base.</strong> Servicios regulares y desgaste esperado para un uso de referencia de 20,000 km/año. El simulador lo convierte a costo por km, así que sube cuando manejas más km.',
+    '<strong>Mantenimiento base.</strong> Servicios regulares y consumibles para un uso de referencia de 20,000 km/año, <strong>sin contar llantas</strong> (esas van aparte). El simulador lo convierte a costo por km, así que sube cuando manejas más km.',
+  tires:
+    '<strong>Llantas.</strong> Un juego de 4 y los km que dura. El simulador lo convierte a costo por km y lo suma al mantenimiento variable. Es donde más se separan un compacto y un deportivo: una llanta de performance cuesta 3-4× y dura la mitad.',
+  parking:
+    '<strong>Estacionamiento / pensión.</strong> Lo fijo que pagas por guardar el auto (casa, oficina, edificio). No depende de cuánto manejes, pero en ciudad puede ser de los costos más grandes después del crédito.',
+  tolls:
+    '<strong>Casetas / peajes.</strong> Lo que gastas al mes en autopista. Si sólo manejas en ciudad, déjalo en 0.',
+  verification:
+    '<strong>Verificación vehicular.</strong> Revisión de emisiones obligatoria en algunos estados (CDMX y Edomex la piden cada 6 meses). En estados sin verificación, déjalo en 0.',
+  personalKm:
+    '<strong>Kilómetros que manejas al día.</strong> Es la variable que más mueve el costo de tener un auto: de aquí salen la gasolina, los servicios y las llantas, y con ella el costo por kilómetro. El simulador cuenta 30 días al mes (≈360 días al año).',
   capacity:
     '<strong>Capacidad utilizada.</strong> Qué porcentaje del tiempo máximo disponible necesitas trabajar. Si pasa de 100%, no te alcanzan las horas.',
   salesFactor:
@@ -41,7 +51,7 @@ export const TIPS = {
   carWash:
     'Lavados del auto. Como conductor conviene traerlo limpio, por eso suele ser un gasto recurrente más alto que para uso personal.',
   tips: 'Propinas en lavados y servicios. Pequeño pero constante.',
-  misc: 'Gastos misceláneos: imprevistos, casetas ocasionales, estacionamiento, multas menores, etc. Un colchón para lo que no entra en otra categoría.',
+  misc: 'Gastos misceláneos: imprevistos, multas menores, etc. Un colchón para lo que no entra en otra categoría. Estacionamiento, casetas y verificación tienen su propio campo.',
   toxicology:
     'Examen toxicológico antidoping que Uber suele exigir para dar de alta a un conductor.',
   certification:

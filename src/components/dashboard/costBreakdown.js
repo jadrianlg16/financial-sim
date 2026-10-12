@@ -58,6 +58,27 @@ export function costBreakdownOf(result, inputs) {
       tipo: 'Variable',
       dir: 'Indirecto',
     },
+    result.monthlyParking > 0 && {
+      name: 'Estacionamiento',
+      value: result.monthlyParking,
+      color: '#5a6b7a',
+      tipo: 'Fijo',
+      dir: 'Indirecto',
+    },
+    result.monthlyTolls > 0 && {
+      name: 'Casetas',
+      value: result.monthlyTolls,
+      color: '#7a4f2a',
+      tipo: 'Variable',
+      dir: 'Directo',
+    },
+    result.monthlyVerification > 0 && {
+      name: 'Verificación',
+      value: result.monthlyVerification,
+      color: '#4a6b3a',
+      tipo: 'Fijo',
+      dir: 'Directo',
+    },
     result.monthlyMisc > 0 && {
       name: 'Misceláneos',
       value: result.monthlyMisc,

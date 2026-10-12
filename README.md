@@ -33,11 +33,12 @@ It is for someone in Mexico deciding whether to buy a car (new or used, cash or 
 ## Features
 
 - **Purchase and financing:** cash, credit or a mix, with trade-in and acquisition fees. Credit can be a standard loan, a balloon loan or a lease. Shows an amortization chart, present vs. future value, and CAT (Mexico's total annual cost of credit, including the opening fee).
-- **Three questions:** what you must drive to break even, what you must drive to hit a monthly profit target, or what the car costs with no Uber income at all.
+- **Three questions:** what the car costs you to own with no Uber income at all (the starting point), what you must drive to break even, or what you must drive to hit a monthly profit target. Switching into an Uber mode also moves the assumptions that depend on commercial use, such as the insurance policy.
+- **Real ownership costs:** tires priced per km from the cost and life of a set, parking, tolls and the emissions inspection as their own lines, and kilometres driven shown up front, since they drive the cost per km. Each car preset carries its own depreciation, insurance, servicing and tire assumptions.
 - **Any powertrain:** gasoline, diesel, hybrid (optionally plug-in) or electric. EV charging time comes out of driving hours, and the app flags when daily km exceed usable battery range.
 - **New or used:** declining-balance, straight-line or first-year-drop depreciation; a slower, age-adjusted rate for used cars; a warranty window and a repair reserve that grows with age.
 - **Decision summary:** total cost of ownership, cost per km, equivalent annual cost, NPV (at your opportunity rate) and IRR, and a finance-vs-cash verdict in present value.
-- **Risk tools:** a sensitivity tornado, Monte Carlo (1,000, 3,000 or 10,000 runs over 15 uncertain inputs, plus total-loss or theft risk), and a comparison of up to four editable cars alongside saved scenarios.
+- **Risk tools:** a sensitivity tornado, Monte Carlo (1,000, 3,000 or 10,000 runs over 17 uncertain inputs, plus total-loss or theft risk), and a comparison of up to four editable cars alongside saved scenarios.
 - **Explained, not just computed:** a Fórmulas tab with your values substituted into each equation, a narrative report with a print/PDF layout and a Markdown download, a glossary, and `?` tooltips on the technical terms.
 - **LLM-assisted case import:** generates a research prompt that asks an LLM (ChatGPT, Claude, Gemini and so on) for a JSON profile of any car with a source for every value. Paste the answer back and the case loads with its sources listed; values that fail validation are skipped and named. The app itself calls no API.
 - **Remembers your work:** inputs, saved scenarios, imported sources and the Basic/Advanced sidebar mode persist in `localStorage`.
@@ -50,7 +51,7 @@ React 19, Vite 6, Recharts 2 and lucide-react, written in plain JavaScript (JSX)
 - **The model is separate from the UI.** `src/domain/` is plain JavaScript with no React imports, and `src/components/` only presents what it returns. That keeps the math runnable outside a browser and is what the tests exercise. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the layer map and the dependency rule.
 - **Time and randomness are inputs.** `src/domain/year.js` is the only code that reads the clock, and the Monte Carlo draws from an injectable random source. The app uses the real year and `Math.random`; tests pin both, so results are reproducible.
 - **Outside data is untrusted.** The LLM's JSON goes through a field table: option fields must hold a known value, numbers must be finite, text must be a string and is length-capped. Anything else is skipped rather than reaching the model (an unknown powertrain used to zero the fuel cost). Its `sources` keep only plain keys with string values (at most 100), and a source becomes a link only if it parses as an `http:` or `https:` URL, shown with its hostname. Saved state gets the same schema check on load, and the inputs that size the model's loops are capped (horizon 30 years, loan and lease terms 120 months) wherever they come from ([`src/domain/inputSchema.js`](src/domain/inputSchema.js)).
-- **Tabs load on demand.** Each tab is a lazy chunk, so the first download is the shell, the sidebar and the model: a 277 kB entry chunk, plus 31 kB of CSS, out of 843 kB of JavaScript in all. The default Dashboard still pulls the 383 kB charting chunk.
+- **Tabs load on demand.** Each tab is a lazy chunk, so the first download is the shell, the sidebar and the model: a 283 kB entry chunk, plus 31 kB of CSS, out of 850 kB of JavaScript in all. The default Dashboard still pulls the 383 kB charting chunk.
 - **The copy is separate from the code.** Tooltip, glossary and source-label text live in `src/content/`, because the explanations are the product for someone who doesn't know finance.
 - **Storage can't break the app.** Every `localStorage` access is wrapped in `try/catch` (`src/storage/persistence.js`, `src/App.jsx`, `src/components/Sidebar.jsx`), so private mode, full storage or a sandboxed iframe (where storage throws) only loses persistence, never the calculation. Saved state is schema-checked before use, and error boundaries turn a render error into a message with a way to clear the saved data instead of a blank page.
 
@@ -68,8 +69,8 @@ Sidebar inputs ──▶ App.jsx state ──▶ calculate(inputs) ──▶ res
 1. **One pure model in named stages.** [`src/domain/calculate.js`](src/domain/calculate.js) turns one `inputs` object into the full result set the tabs read (cash flow by year, TCO, NPV, IRR, EAC, CAT, feasibility flags) through eight stages: financing, operating costs, liquidation, break-even, usage, feasibility, cash flow and economics. Sensitivity, Monte Carlo and the comparison tab call it again with modified inputs instead of re-implementing the math, so a new cost line shows up in every tab, chart and the report.
 2. **Break-even solved per trip, consistent with kilometres.** Break-even trips are fixed monthly costs divided by the net contribution of one trip: fare, minus platform commission, minus tax under the chosen regime (RESICO, gross or net), minus energy and Uber-wear maintenance for that trip's km. Uber km are then derived from the resulting trips, so fuel and maintenance agree with the hours you must drive. A plan is only "feasible" if it fits your available hours, stays at or under 4 trips per hour and, for an EV, fits the battery range and charging time.
 3. **Finance math from first principles.** [`src/domain/finance.js`](src/domain/finance.js) has `pmt`, standard and balloon amortization, `npv`, an `irr` that uses bisection and returns `NaN` when the cash flows never change sign (rather than a meaningless rate), a rate solver for CAT, and equivalent annual cost for comparing cars over different horizons.
-4. **Reproducible Monte Carlo with a tail event.** [`src/domain/monteCarlo.js`](src/domain/monteCarlo.js) adds clamped normal noise (Box–Muller) to the 15 inputs in its `MC_VARIATIONS` table, which the Monte Carlo tab also renders, so the on-screen list cannot drift from the code. It models a total loss or theft with cumulative probability `1 − (1 − p)^years` and caps the insurance payout at the car's end-of-horizon market value, minus the deductible, so a write-off is never a windfall. Every draw goes through an injectable `rng`.
-5. **Tests that pin the whole model.** [`test/calculate.characterization.test.js`](test/calculate.characterization.test.js) stores the complete 125-key result of `calculate()` for seven input sets (every powertrain, new and used, cash, mixed, loan, balloon and lease, all three operation modes, an infinite break-even and a loan that outlives the horizon) as order-preserving JSON with `NaN`, `Infinity` and `-0` spelled out. They were captured before `calculate()` was split into stages and still match byte for byte. Unit tests cover the finance functions, depreciation, sensitivity, the seeded Monte Carlo, the input limits, the import and saved-state checks, and the report text and Markdown escaping.
+4. **Reproducible Monte Carlo with a tail event.** [`src/domain/monteCarlo.js`](src/domain/monteCarlo.js) adds clamped normal noise (Box–Muller) to the 17 inputs in its `MC_VARIATIONS` table, which the Monte Carlo tab also renders, so the on-screen list cannot drift from the code. It models a total loss or theft with cumulative probability `1 − (1 − p)^years` and caps the insurance payout at the car's end-of-horizon market value, minus the deductible, so a write-off is never a windfall. Every draw goes through an injectable `rng`.
+5. **Tests that pin the whole model.** [`test/calculate.characterization.test.js`](test/calculate.characterization.test.js) stores the complete 131-key result of `calculate()` for eight input sets (every powertrain, new and used, cash, mixed, loan, balloon and lease, all three operation modes, an infinite break-even, a loan that outlives the horizon and the cost of owning a car with tires, parking, tolls and inspection) as order-preserving JSON with `NaN`, `Infinity` and `-0` spelled out. They were captured before `calculate()` was split into stages and still match byte for byte. Unit tests cover the finance functions, depreciation, sensitivity, the seeded Monte Carlo, the input limits, the import and saved-state checks, and the report text and Markdown escaping.
 
 ## Getting started
 
@@ -105,8 +106,8 @@ import { pmt } from './src/domain/finance.js';
 import { calculate } from './src/domain/calculate.js';
 import { DEFAULT_INPUTS } from './src/domain/defaults.js';
 console.log(pmt(100000, 0.12, 12).toFixed(2));   // 8884.88: 100,000 at 12%/yr over 12 months
-const r = calculate(DEFAULT_INPUTS);             // or calculate(inputs, { year: 2026 }) to pin 'now'
-console.log({ monthlyPayment: r.monthlyPayment, breakEvenTrips: r.breakEvenTrips, npv: r.npvProject, feasible: r.feasible });
+const r = calculate(DEFAULT_INPUTS);             // the cost of owning the car; or calculate(inputs, { year: 2026 }) to pin 'now'
+console.log({ monthlyPayment: r.monthlyPayment, monthlyTotal: r.monthlyTotalOperative, tco: r.tcoTotal, costPerKm: r.costPerKm });
 "
 ```
 
@@ -124,7 +125,7 @@ The tests cover the domain layer, the saved-state checks and the report's text b
 
 ## Configuration
 
-The app reads no environment variables. All scenario values are set in the UI. The starting scenario is `src/domain/defaults.js`, and the car and city presets (Mexican list prices, fares and fuel prices) are in `src/domain/constants.js`. The current year comes from the system clock.
+The app reads no environment variables. All scenario values are set in the UI. The starting scenario is `src/domain/defaults.js`, and the car and city presets (Mexican list prices, fares and fuel prices, and for each car its depreciation, insurance, servicing and tire assumptions) are in `src/domain/constants.js`. The current year comes from the system clock.
 
 ## Project structure
 
@@ -139,6 +140,7 @@ src/
 │   ├── energy.js               energy cost per powertrain, EV charging time
 │   ├── sensitivity.js          one-at-a-time sensitivity (tornado)
 │   ├── monteCarlo.js           randomized runs, percentiles, histogram
+│   ├── operationMode.js        switching the operation mode and its commercial-use assumptions
 │   ├── aiCase.js               LLM research prompt and validated JSON import
 │   ├── inputSchema.js          allowed values, input limits, saved-state and sources checks
 │   ├── year.js                 the reference year (the only clock read)
@@ -156,9 +158,10 @@ src/
 test/
 ├── *.test.js                   unit tests per module, plus the characterization test
 ├── __snapshots__/calculate/    full calculate() output per scenario (JSON)
-├── fixtures/scenarios.js       the seven input sets
+├── fixtures/scenarios.js       the eight input sets
 └── helpers/                    lossless JSON serializer, seeded random generator
 public/                         favicon.svg, fonts-LICENSE.txt
+scripts/projections.mjs         command-line cost comparison of the Toyota and Mazda presets
 docs/
 ├── ARCHITECTURE.md             layers, dependency rule, state, tests
 ├── REQUISITOS.md               requirements log (Spanish)
@@ -172,7 +175,7 @@ Dockerfile                      build with Node, serve dist/ with nginx as a non
 
 - **Spanish-only UI, MXN only, Mexico-specific defaults.** Car prices, city fares, fuel and electricity prices, the platform commission and the tax regimes are fixed Mexican numbers in `constants.js` and `defaults.js`, not live market data.
 - **Monte Carlo runs on the main thread and the app does not seed it.** The page blocks while a simulation runs, and results vary slightly from run to run (the tests use a seeded generator).
-- **Simplified operating model.** Income is average fare × trips, a month is 30 days, and per-km maintenance assumes a 20,000 km/year baseline. Break-even trips cover year-one running costs (energy is averaged over the horizon); general cost inflation, the used-car repair reserve and a lease's excess-km penalty are charged in the year-by-year cash flow but not in the break-even, so the net result at "break-even" can be negative. The tool supports a decision; it is not financial advice.
+- **Simplified operating model.** Income is average fare × trips, a month is 30 days, and per-km maintenance assumes a 20,000 km/year baseline (tires are added per km from their set cost and life). Break-even trips cover year-one running costs (energy is averaged over the horizon); general cost inflation, the used-car repair reserve and a lease's excess-km penalty are charged in the year-by-year cash flow but not in the break-even, so the net result at "break-even" can be negative. The tool supports a decision; it is not financial advice.
 - **Imported cases are only as good as the LLM's answer.** The app validates the shape of each value and lists the sources it gets back, but it cannot verify them.
 
 ## Background
