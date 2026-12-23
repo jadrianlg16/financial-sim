@@ -52,6 +52,7 @@ export const Sidebar = ({ inputs, setInputs, onReset, onSave }) => {
           className="btn ghost"
           onClick={() => setConfirmingReset((c) => !c)}
           title="Resetear"
+          aria-label="Resetear"
           aria-expanded={confirmingReset}
         >
           <RotateCcw size={12} />

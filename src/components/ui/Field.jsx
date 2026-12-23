@@ -45,6 +45,8 @@ export const Field = ({
         </span>
         <input
           type="text"
+          inputMode="decimal"
+          aria-label={label}
           className="field-input"
           value={displayValue}
           onFocus={() => {
@@ -65,6 +67,7 @@ export const Field = ({
       <input
         className={`slider${outOfRange ? ' out-of-range' : ''}`}
         type="range"
+        aria-label={`${label} (deslizador)`}
         min={min}
         max={max}
         step={step}

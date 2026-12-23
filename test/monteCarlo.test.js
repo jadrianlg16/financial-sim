@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_INPUTS } from '../src/domain/defaults.js';
-import { MC_VARIATIONS, randomNormal, runMonteCarlo } from '../src/domain/monteCarlo.js';
+import {
+  MC_VARIATIONS,
+  randomNormal,
+  runMonteCarlo,
+  variationsFor,
+} from '../src/domain/monteCarlo.js';
 import { seededRng } from './helpers/rng.js';
 
 afterEach(() => {
@@ -74,6 +79,40 @@ describe('runMonteCarlo', () => {
     expect(mc.net.p50).toBeCloseTo(-501225.09, 2);
     expect(mc.net.p90).toBeCloseTo(-453303.66, 2);
     expect(mc.totalLossProb).toBeCloseTo(1 - (1 - 0.015) ** 4, 12);
+    // The cost of owning is that same result seen as a cost, and it is what the
+    // histogram shows: one bar at "0 trips" would say nothing.
+    expect(mc.cost.p50).toBeCloseTo(-mc.net.p50, -3);
+    expect(mc.cost.mean).toBeCloseTo(-mc.net.mean, 4);
+    expect(mc.hist[0].rangeLabel).toBeGreaterThan(100000);
+    expect(mc.hist.filter((h) => h.count > 0).length).toBeGreaterThan(5);
+  });
+
+  it('varies the depreciation rate a used car really uses', () => {
+    const used = {
+      ...DEFAULT_INPUTS,
+      vehicleCondition: 'used',
+      purchaseMode: 'cash',
+      theftLossProbAnnual: 0,
+      salesFactor: 0.3, // held near its floor so only depreciation spreads the resale
+    };
+    const spread = (o) => {
+      const { fp } = runMonteCarlo({ ...used, ...o }, 1000, { rng: seededRng(5), year: 2026 });
+      return (fp.p90 - fp.p10) / fp.p50;
+    };
+    const wide = spread({ usedDepreciationRate: 0.25 });
+    expect(wide).toBeGreaterThan(spread({ usedDepreciationRate: 0.05 }));
+  });
+
+  it('lists only the variations that apply to the scenario', () => {
+    const keys = (o) => variationsFor({ ...DEFAULT_INPUTS, ...o }).map((v) => v.key);
+    expect(keys({})).not.toContain('avgFare');
+    expect(keys({})).toContain('fuelPrice');
+    expect(keys({})).not.toContain('insurancePctOfValue');
+    expect(keys({ operationMode: 'uber-breakeven' })).toContain('avgFare');
+    const ev = keys({ vehicleType: 'electric', insuranceMode: 'pctOfValue' });
+    expect(ev).toEqual(expect.arrayContaining(['electricityPrice', 'insurancePctOfValue']));
+    expect(ev).not.toContain('fuelPrice');
+    expect(keys({ financeType: 'lease' })).not.toContain('salesFactor');
   });
 
   it('pins a seeded run of the Uber break-even scenario', () => {

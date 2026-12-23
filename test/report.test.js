@@ -136,3 +136,23 @@ describe('Markdown export of imported or typed text', () => {
     expect(section.match(/^````$/gm)).toHaveLength(1);
   });
 });
+
+describe('report prose without a sale or a loan', () => {
+  const prose = (overrides) => {
+    const inputs = { ...DEFAULT_INPUTS, ...overrides };
+    const ctx = { car: 'Auto', city: '', vehicleLabel: 'Gasolina', yearEnd: 2029 };
+    return buildNarrative(calculate(inputs, { year: 2026 }), inputs, ctx).join('\n');
+  };
+
+  it('describes a lease as a lease', () => {
+    const text = prose({ financeType: 'lease' });
+    expect(text).toContain('arrendar un Auto');
+    expect(text).not.toMatch(/financiando|crédito|vender/);
+  });
+
+  it('does not mention a loan or Uber costs for a car paid in cash', () => {
+    const text = prose({ purchaseMode: 'cash', tradeInValue: 100000 });
+    expect(text).toContain('entregando tu auto a cuenta ($100,000)');
+    expect(text).not.toMatch(/crédito|datos móviles|propinas/);
+  });
+});

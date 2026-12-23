@@ -1,3 +1,4 @@
+import { dropPresetAssumptions } from './compare.js';
 import {
   clampInput,
   isPlainObject,
@@ -16,7 +17,7 @@ import { currentYear } from './year.js';
  * schema's example year.
  */
 export function buildAIPrompt(carName, year = currentYear()) {
-  return `Eres un investigador financiero. Necesito datos VERIFICADOS y con FUENTE para evaluar la viabilidad de un auto en plataforma Uber en México.
+  return `Eres un investigador financiero. Necesito datos VERIFICADOS y con FUENTE para evaluar cuánto cuesta tener un auto en México y, si aplica, trabajarlo en la plataforma Uber.
 
 VEHÍCULO A INVESTIGAR: ${carName || '[ingresa el modelo aquí]'}
 
@@ -49,15 +50,20 @@ Esquema EXACTO:
     "justification": "3-4 razones por las que es (o no) buena opción"
   },
   "costs": {
-    "monthlyInsurance": 2000,
+    "monthlyInsurance": 1250,
     "insuranceMode": "fixed",
     "insurancePctOfValue": 0.045,
     "annualMaintenance": 8000,
+    "tireSetCost": 9000,
+    "tireLifeKm": 50000,
+    "parkingMonthly": 0,
+    "tollsMonthly": 0,
+    "verificationAnnual": 0,
     "monthlyRefrendo": 500,
     "dataPlan": 400,
     "carWash": 800,
     "carWashTips": 400,
-    "miscellaneous": 2000,
+    "miscellaneous": 800,
     "accessories": 100,
     "repairReserveAnnual": 0,
     "uberWearFactor": 0.30,
@@ -80,7 +86,7 @@ Esquema EXACTO:
     "kmPerKwh": "URL si aplica, si no null",
     "batteryCapacityKwh": "URL si aplica, si no null",
     "chargerPowerKw": "URL/estimación potencia de cargador doméstico recomendado (si EV/híbrido enchufable)",
-    "monthlyInsurance": "URL aseguradora — si lo usarás en Uber cotiza póliza COMERCIAL (más cara)",
+    "monthlyInsurance": "URL aseguradora — póliza particular; sólo si lo usarás en Uber cotiza la COMERCIAL (más cara)",
     "insuranceMode": "fixed si das un monto plano; pctOfValue si la prima es % del valor del auto (cobertura amplia)",
     "insurancePctOfValue": "[ESTIMACIÓN] prima anual como % del valor (cobertura amplia 3-6%) si insuranceMode=pctOfValue",
     "taxRegime": "resico (realista: retención de plataforma), gross (simplificado: % de tarifa bruta), o net (% sobre utilidad)",
@@ -89,13 +95,18 @@ Esquema EXACTO:
     "balloonPct": "[ESTIMACIÓN] valor residual del plan de agencia si financeType=balloon (típico 0.25-0.45)",
     "leaseMonthly": "URL/cotización renta mensual de arrendamiento (si financeType=lease)",
     "leaseDownPayment": "URL/cotización pago inicial del arrendamiento (no recuperable)",
-    "annualMaintenance": "URL costos de servicio del fabricante/taller",
+    "annualMaintenance": "URL costos de servicio del fabricante/taller (sin llantas)",
+    "tireSetCost": "URL llantera — juego de 4 llantas de la medida del auto, instaladas",
+    "tireLifeKm": "[ESTIMACIÓN] km que dura el juego (25,000 deportivas - 60,000 compactos)",
+    "parkingMonthly": "[ESTIMACIÓN] pensión/estacionamiento fijo al mes, 0 si no aplica",
+    "tollsMonthly": "[ESTIMACIÓN] casetas al mes, 0 si no aplica",
+    "verificationAnnual": "URL gobierno del estado — verificación vehicular al año, 0 si no existe",
     "repairReserveAnnual": "[ESTIMACIÓN] reserva de reparaciones/año; para usados fuera de garantía 5,000-15,000",
     "monthlyRefrendo": "URL gobierno del estado (el refrendo/tenencia varía por estado)",
     "dataPlan": "URL plan de datos típico",
     "carWash": "URL/estimación precio lavado x frecuencia mensual",
     "carWashTips": "[ESTIMACIÓN] propinas mensuales",
-    "miscellaneous": "[ESTIMACIÓN] imprevistos/casetas/estacionamiento mensuales",
+    "miscellaneous": "[ESTIMACIÓN] imprevistos mensuales (sin casetas ni estacionamiento)",
     "accessories": "[ESTIMACIÓN] cargador, soporte, etc. prorrateado",
     "uberWearFactor": "[ESTIMACIÓN] desgaste extra por uso intensivo 0.2-0.5",
     "uberKmPerTrip": "[ESTIMACIÓN] km promedio por viaje incl. traslado vacío (típico 6-12)",
@@ -121,8 +132,8 @@ Notas técnicas:
 - eléctrico: llena kmPerKwh y batería, deja kmpl en null.
 - híbrido convencional: plugInHybrid=false, llena kmpl y deja datos eléctricos en null si no aplica.
 - híbrido enchufable: plugInHybrid=true, llena kmpl, kmPerKwh, batería y cargador.
-- monthlyInsurance, monthlyRefrendo, dataPlan, carWash, carWashTips, miscellaneous, accessories son MENSUALES.
-- annualMaintenance es ANUAL.
+- monthlyInsurance, monthlyRefrendo, dataPlan, carWash, carWashTips, miscellaneous, accessories, parkingMonthly y tollsMonthly son MENSUALES.
+- annualMaintenance y verificationAnnual son ANUALES.
 - toxicologyReport y uberCertification son pagos ÚNICOS (una sola vez).
 - "uber.taxRegime": usa "resico" salvo que quieras el supuesto simplificado (entonces "gross"). leaseMonthly/leaseDownPayment sólo si financeType="lease".
 - "costs.insuranceMode": usa "pctOfValue" sólo si cotizaste el seguro como porcentaje del valor; si no, "fixed" con monthlyInsurance.
@@ -154,6 +165,11 @@ const IMPORT_FIELDS = [
   ['costs', 'insuranceMode', 'insuranceMode', 'option'],
   ['costs', 'insurancePctOfValue', 'insurancePctOfValue', 'number'],
   ['costs', 'annualMaintenance', 'annualMaintenance', 'number'],
+  ['costs', 'tireSetCost', 'tireSetCost', 'number'],
+  ['costs', 'tireLifeKm', 'tireLifeKm', 'number'],
+  ['costs', 'parkingMonthly', 'parkingMonthly', 'number'],
+  ['costs', 'tollsMonthly', 'tollsMonthly', 'number'],
+  ['costs', 'verificationAnnual', 'verificationAnnual', 'number'],
   ['costs', 'monthlyRefrendo', 'monthlyRefrendo', 'number'],
   ['costs', 'dataPlan', 'dataPlan', 'number'],
   ['costs', 'carWash', 'carWash', 'number'],
@@ -217,7 +233,10 @@ export function applyImportedJson(json, currentInputs) {
       error: 'se esperaba un objeto JSON con las secciones vehicle, costs, uber, etc.',
     };
   }
-  const merged = { ...currentInputs };
+  // Another car comes in: what the previous preset brought (tires, insurance…) goes.
+  const merged = isPlainObject(json.vehicle)
+    ? dropPresetAssumptions(currentInputs)
+    : { ...currentInputs };
   const ignored = [];
   const trimmed = [];
   for (const section of SECTIONS) {

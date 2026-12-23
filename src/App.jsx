@@ -13,6 +13,7 @@ import { Sidebar } from './components/Sidebar.jsx';
 import { calculate } from './domain/calculate.js';
 import { CAR_PRESETS, SCENARIO_COLORS, VEHICLE_TYPES } from './domain/constants.js';
 import { DEFAULT_INPUTS } from './domain/defaults.js';
+import { fmtMXN } from './domain/format.js';
 import { STORAGE_KEY, readPersisted } from './storage/persistence.js';
 import { ErrorBoundary } from './components/ui/ErrorBoundary.jsx';
 
@@ -46,6 +47,28 @@ const TabError = ({ onRetry, onReset }) => (
     </div>
   </div>
 );
+
+// On a narrow screen the panel sits above the results, which are several screens
+// further down: this bar keeps the monthly cost in sight while the inputs change and
+// jumps between both. Hidden on wide screens (theme.css).
+const MobileBar = ({ monthlyCost }) => {
+  const jump = (selector) =>
+    document.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  return (
+    <nav className="mobile-bar" aria-label="Ir a datos o resultados">
+      <span className="mobile-bar-cost">
+        <span>Costo mensual</span>
+        <strong className="mono">{fmtMXN(monthlyCost)}</strong>
+      </span>
+      <button className="btn outline" onClick={() => jump('.sidebar')}>
+        Datos
+      </button>
+      <button className="btn accent" onClick={() => jump('.main')}>
+        Resultados
+      </button>
+    </nav>
+  );
+};
 
 const TabLoading = () => (
   <div
@@ -181,7 +204,7 @@ export default function App() {
               {tab === 'compare' && (
                 <Comparison saved={saved} currentInputs={inputs} setSaved={setSaved} />
               )}
-              {tab === 'sens' && <Sensitivity inputs={inputs} />}
+              {tab === 'sens' && <Sensitivity inputs={inputs} result={result} />}
               {tab === 'mc' && <MonteCarlo inputs={inputs} />}
               {tab === 'formulas' && <Formulas result={result} inputs={inputs} />}
               {tab === 'import' && (
@@ -198,6 +221,7 @@ export default function App() {
           </ErrorBoundary>
         </main>
       </div>
+      <MobileBar monthlyCost={result.monthlyTotalOperative} />
     </div>
   );
 }

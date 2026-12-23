@@ -15,7 +15,7 @@ export const GoalGroup = ({ inputs, setInputs, set }) => {
       <Group
         icon={Settings}
         title="¿Qué quieres analizar?"
-        blurb="Por default analizamos lo que cuesta TENER el auto. Los modos Uber siguen aquí si los necesitas."
+        blurb="De entrada analizamos lo que cuesta TENER el auto. Los modos Uber siguen aquí si los necesitas."
       >
         <Segmented
           value={inputs.operationMode}

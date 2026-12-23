@@ -127,11 +127,19 @@ export function irr(cashflows, lo = -0.95, hi = 5) {
   }
   return (lo + hi) / 2;
 }
-// Periodic rate that solves: netReceived = payment · [1−(1+j)^−n]/j  (for CAT).
-export function solvePeriodicRate(netReceived, payment, n) {
-  if (netReceived <= 0 || payment <= 0 || n <= 0) return 0;
-  const g = (j) =>
-    (j === 0 ? payment * n : (payment * (1 - Math.pow(1 + j, -n))) / j) - netReceived;
+// Present value of n equal payments plus an optional final payment (balloon) that
+// falls due with the last one, at a periodic rate j.
+export function pvOfLoanPayments(payment, n, j, finalPayment = 0) {
+  if (n <= 0) return 0;
+  const annuity = j === 0 ? payment * n : (payment * (1 - Math.pow(1 + j, -n))) / j;
+  return annuity + finalPayment * Math.pow(1 + j, -n);
+}
+// Periodic rate that solves: netReceived = payment · [1−(1+j)^−n]/j + final·(1+j)^−n
+// (for CAT). The final payment is the balloon; without it a balloon loan looks
+// almost free, because most of the principal is never counted as repaid.
+export function solvePeriodicRate(netReceived, payment, n, finalPayment = 0) {
+  if (netReceived <= 0 || payment < 0 || n <= 0) return 0;
+  const g = (j) => pvOfLoanPayments(payment, n, j, finalPayment) - netReceived;
   let lo = 1e-9,
     hi = 5;
   if (g(lo) * g(hi) > 0) return 0;

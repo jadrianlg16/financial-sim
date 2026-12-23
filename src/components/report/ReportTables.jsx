@@ -1,3 +1,4 @@
+import { PURCHASE_LABELS } from './reportText.js';
 import { fmtFixed, fmtMXN, fmtN, fmtPct } from '../../domain/format.js';
 
 // Total cost of ownership by category and a summary table with every key figure.
@@ -59,14 +60,20 @@ export const ReportTables = ({ result, inputs, yearEnd, car, vehicleLabel, break
         </tr>
         <tr>
           <td>Modo de compra</td>
-          <td className="num" style={{ textTransform: 'capitalize' }}>
-            {inputs.purchaseMode}
+          <td className="num">
+            {result.isLease ? 'Arrendamiento' : PURCHASE_LABELS[inputs.purchaseMode]}
           </td>
         </tr>
         <tr>
           <td>Desembolso inicial</td>
           <td className="num">{fmtMXN(result.upfrontCash)}</td>
         </tr>
+        {result.tradeInPaid > 0 && (
+          <tr>
+            <td>Tu auto a cuenta</td>
+            <td className="num">{fmtMXN(result.tradeInPaid)}</td>
+          </tr>
+        )}
         {result.financed > 0 && (
           <>
             <tr>
@@ -116,7 +123,7 @@ export const ReportTables = ({ result, inputs, yearEnd, car, vehicleLabel, break
           <td className="num">{fmtMXN(result.monthlyRefrendo)}</td>
         </tr>
         <tr>
-          <td>Lavado + propinas mensual</td>
+          <td>{result.isUberMode ? 'Lavado + propinas mensual' : 'Lavado mensual'}</td>
           <td className="num">{fmtMXN(result.monthlyCarWash + result.monthlyTips)}</td>
         </tr>
         {result.monthlyOwnershipExtras > 0 && (

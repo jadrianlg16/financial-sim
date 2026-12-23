@@ -4,7 +4,7 @@ import { Group } from '../ui/Group.jsx';
 import { Info } from '../ui/Info.jsx';
 import { Segmented } from '../ui/Segmented.jsx';
 import { TIPS } from '../../content/tips.js';
-import { applyCarPresetTo } from '../../domain/compare.js';
+import { applyCarPresetTo, applyConditionTo } from '../../domain/compare.js';
 import { CAR_PRESETS } from '../../domain/constants.js';
 import { fmtN, fmtPct } from '../../domain/format.js';
 import { currentYear } from '../../domain/year.js';
@@ -15,23 +15,7 @@ import { powertrainOf } from './powertrain.js';
 // (warranty, repair reserve, rate) without overwriting values already edited.
 export const VehicleGroup = ({ inputs, setInputs, set, mode }) => {
   const applyCarPreset = (k) => setInputs((prev) => applyCarPresetTo(prev, k));
-  // Switching between new and used adjusts typical assumptions (only while they
-  // still hold their default, so values the user edited by hand are kept).
-  const applyCondition = (cond) =>
-    setInputs((prev) => {
-      const next = { ...prev, vehicleCondition: cond };
-      if (cond === 'used') {
-        if (!prev.repairReserveAnnual) next.repairReserveAnnual = 6000; // used cars do need repairs
-        if (prev.depreciationMethod === 'straight') next.depreciationMethod = 'declining';
-        if (prev.interestRate <= 0.135) next.interestRate = 0.16; // used-car loans cost more
-        next.warrantyYearsRemaining = 0; // a used car has no factory warranty left
-      } else {
-        if (prev.repairReserveAnnual === 6000) next.repairReserveAnnual = 0;
-        next.odometerKm = 0;
-        next.warrantyYearsRemaining = 3; // a new car comes with a 3-year warranty
-      }
-      return next;
-    });
+  const applyCondition = (cond) => setInputs((prev) => applyConditionTo(prev, cond));
   const { isPlugInHybrid, usesElectricDrive, usesLiquidFuel } = powertrainOf(inputs);
   return (
     <>

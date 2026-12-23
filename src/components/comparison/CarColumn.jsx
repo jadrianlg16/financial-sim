@@ -7,7 +7,7 @@ import { INPUT_LIMITS } from '../../domain/inputSchema.js';
 
 // One editable car: its headline figures and the quick what-if fields
 // (preset, price, condition, powertrain, payment, rate, term, horizon, fare).
-export const CarColumn = ({ car, carCount, onField, onPreset, onRemove }) => {
+export const CarColumn = ({ car, carCount, onField, onPreset, onCondition, onRemove }) => {
   const carInputs = car.inputs;
   const carResult = car.result;
   const isUber = carInputs.operationMode !== 'no-uber';
@@ -37,6 +37,7 @@ export const CarColumn = ({ car, carCount, onField, onPreset, onRemove }) => {
           className="btn ghost"
           style={{ padding: '2px 6px' }}
           title="Quitar este auto"
+          aria-label={`Quitar ${car.label}`}
           onClick={() => onRemove()}
           disabled={carCount <= 1}
         >
@@ -65,9 +66,7 @@ export const CarColumn = ({ car, carCount, onField, onPreset, onRemove }) => {
           </strong>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
-          <span style={{ color: 'var(--muted)' }}>
-            {carResult.isLease ? 'Renta/mes' : 'Mensual'}
-          </span>
+          <span style={{ color: 'var(--muted)' }}>Mensual</span>
           <strong className="mono">{fmtMXN(carResult.monthlyTotalOperative)}</strong>
         </div>
       </div>
@@ -103,7 +102,7 @@ export const CarColumn = ({ car, carCount, onField, onPreset, onRemove }) => {
         </div>
         <Segmented
           value={carInputs.vehicleCondition || 'new'}
-          onChange={(v) => onField('vehicleCondition', v)}
+          onChange={onCondition}
           options={[
             { value: 'new', label: 'Nuevo' },
             { value: 'used', label: 'Usado' },
@@ -178,16 +177,39 @@ export const CarColumn = ({ car, carCount, onField, onPreset, onRemove }) => {
               limits={INPUT_LIMITS.loanMonths}
               suffix="meses"
             />
-            <Field
-              label="Enganche"
-              value={carInputs.downPaymentPct}
-              min={0.05}
-              max={0.6}
-              step={0.01}
-              decimals={2}
-              onChange={(v) => onField('downPaymentPct', v)}
-              suffix={`${fmtPct(carInputs.downPaymentPct, 0)} del precio`}
-            />
+            {/* The down payment input this purchase really uses. */}
+            {carInputs.purchaseMode === 'hybrid' ? (
+              <Field
+                label="Pago en efectivo"
+                value={carInputs.cashAmount}
+                min={0}
+                max={2000000}
+                step={1000}
+                onChange={(v) => onField('cashAmount', v)}
+                suffix="MXN"
+              />
+            ) : carInputs.downPaymentMode === 'fixed' ? (
+              <Field
+                label="Enganche"
+                value={carInputs.downPaymentFixed}
+                min={10000}
+                max={500000}
+                step={1000}
+                onChange={(v) => onField('downPaymentFixed', v)}
+                suffix="MXN"
+              />
+            ) : (
+              <Field
+                label="Enganche"
+                value={carInputs.downPaymentPct}
+                min={0.05}
+                max={0.6}
+                step={0.01}
+                decimals={2}
+                onChange={(v) => onField('downPaymentPct', v)}
+                suffix={`${fmtPct(carInputs.downPaymentPct, 0)} del precio`}
+              />
+            )}
           </>
         )}
       <Field

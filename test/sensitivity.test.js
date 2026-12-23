@@ -37,8 +37,19 @@ describe('buildSensKeys', () => {
   it('keeps the ride-hailing variables in the Uber modes', () => {
     for (const operationMode of ['uber-breakeven', 'uber-target-profit'])
       expect(keysOf({ operationMode })).toEqual(
-        expect.arrayContaining(['avgFare', 'uberCommission', 'taxRate', 'uberKmPerTrip']),
+        expect.arrayContaining(['avgFare', 'uberCommission', 'resicoRate', 'uberKmPerTrip']),
       );
+  });
+
+  it('moves the tax, depreciation and rent inputs the scenario actually uses', () => {
+    const uber = { operationMode: 'uber-breakeven' };
+    expect(keysOf({ ...uber, taxRegime: 'resico' })).not.toContain('taxRate');
+    expect(keysOf({ ...uber, taxRegime: 'net' })).toContain('taxRate');
+    expect(keysOf({ vehicleCondition: 'used' })).toContain('usedDepreciationRate');
+    expect(keysOf({ vehicleCondition: 'used' })).not.toContain('depreciationRate');
+    expect(keysOf({ financeType: 'lease' })).toContain('leaseMonthly');
+    // Ignored outside a credit purchase.
+    expect(keysOf({ purchaseMode: 'cash', financeType: 'lease' })).not.toContain('leaseMonthly');
   });
 
   it('moves the kilometres driven and the tires', () => {
@@ -61,7 +72,7 @@ describe('buildSensKeys', () => {
 describe('sensitivity', () => {
   it('measures break-even trips in Uber mode, ranked by swing', () => {
     const rows = sensitivity(UBER_INPUTS);
-    expect(rows).toHaveLength(buildSensKeys(UBER_INPUTS).length);
+    expect(rows.map((r) => r.key)).toEqual(expect.arrayContaining(['avgFare', 'resicoRate']));
     expect(rows.every((r) => r.metricUnit === 'viajes')).toBe(true);
     for (let i = 1; i < rows.length; i++)
       expect(rows[i - 1].range).toBeGreaterThanOrEqual(rows[i].range);
@@ -92,6 +103,16 @@ describe('sensitivity', () => {
     const km = rows.find((r) => r.key === 'personalKmDaily');
     expect(km.range).toBeGreaterThan(0);
     expect(rows.find((r) => r.key === 'tireSetCost').range).toBeGreaterThan(0);
+  });
+
+  it('leaves out what cannot move the result', () => {
+    const keysMoved = (o) => sensitivity({ ...DEFAULT_INPUTS, ...o }).map((r) => r.key);
+    expect(keysMoved({ purchaseMode: 'cash' })).not.toContain('interestRate');
+    const lease = keysMoved({ financeType: 'lease' });
+    expect(lease).toContain('leaseMonthly');
+    for (const k of ['carPrice', 'depreciationRate', 'salesFactor']) expect(lease).not.toContain(k);
+    expect(keysMoved({ vehicleCondition: 'used' })).toContain('usedDepreciationRate');
+    for (const row of sensitivity(DEFAULT_INPUTS)) expect(row.range).toBeGreaterThan(0);
   });
 
   it('shows an insurance swing when insurance is a % of the value', () => {

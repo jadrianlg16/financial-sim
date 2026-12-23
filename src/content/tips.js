@@ -24,7 +24,7 @@ export const TIPS = {
   verification:
     '<strong>Verificación vehicular.</strong> Revisión de emisiones obligatoria en algunos estados (CDMX y Edomex la piden cada 6 meses). En estados sin verificación, déjalo en 0.',
   personalKm:
-    '<strong>Kilómetros que manejas al día.</strong> Es la variable que más mueve el costo de tener un auto: de aquí salen la gasolina, los servicios y las llantas, y con ella el costo por kilómetro. El simulador cuenta 30 días al mes (≈360 días al año).',
+    '<strong>Kilómetros que manejas al día.</strong> De lo que más mueve el costo de tener un auto: de aquí salen la gasolina, los servicios y las llantas, y con ella el costo por kilómetro. El simulador cuenta 30 días al mes (≈360 días al año).',
   capacity:
     '<strong>Capacidad utilizada.</strong> Qué porcentaje del tiempo máximo disponible necesitas trabajar. Si pasa de 100%, no te alcanzan las horas.',
   salesFactor:
@@ -59,7 +59,7 @@ export const TIPS = {
   cumSpend:
     'Cuánto dinero llevas gastado en total conforme pasan los años, por categoría. Incluye el desembolso inicial, las mensualidades y los costos recurrentes.',
   totalProject:
-    'Costo neto del proyecto: TODO lo que sale de tu bolsa en el horizonte (enganche + mensualidades + comisiones + pagos iniciales + costos recurrentes) MENOS lo que REALMENTE recuperas al final (venta del auto menos la deuda que aún debes).',
+    'Costo neto del proyecto: TODO lo que pones en el horizonte (enganche + tu auto a cuenta, si das uno, + mensualidades + comisiones + pagos iniciales + costos recurrentes) MENOS lo que REALMENTE recuperas al final (venta del auto menos la deuda que aún debes).',
   liquidation:
     '<strong>Resultado de liquidación.</strong> Lo que te queda SÓLO de vender el auto al final: precio de venta menos la deuda que aún debes. No incluye lo que gastaste ni lo que ganaste en el camino.',
   netResult:
@@ -67,7 +67,7 @@ export const TIPS = {
   kmPerTrip:
     '<strong>Km por viaje.</strong> Distancia promedio que recorres por cada viaje, incluyendo el traslado vacío para recoger al pasajero. Conecta los viajes con el gasto de combustible y mantenimiento.',
   evRange:
-    '<strong>Autonomía EV.</strong> Si tus km diarios superan lo que rinde una carga completa de la batería, tendrías que recargar a media jornada (pierdes tiempo de trabajo).',
+    '<strong>Autonomía EV.</strong> Si los km de un día de trabajo superan lo que rinde una carga completa de la batería, tendrías que recargar a media jornada (pierdes tiempo de trabajo).',
   upfrontRecovery:
     'El punto de equilibrio de Uber recupera automáticamente el desembolso inicial que no quede cubierto por la venta final del auto menos la deuda viva.',
   // --- Engineering economics ---
@@ -79,7 +79,7 @@ export const TIPS = {
   tco: '<strong>Costo Total de Propiedad (TCO).</strong> Todo lo que el auto te cuesta de verdad en el horizonte: depreciación + financiamiento + energía + seguro + mantenimiento + tenencia + extras − lo que recuperas al venderlo. Es el número que de verdad importa al comparar autos.',
   costPerKm:
     '<strong>Costo por kilómetro.</strong> El TCO dividido entre todos los km que manejarás. Permite comparar autos sin importar cuánto los uses.',
-  cat: '<strong>CAT (Costo Anual Total).</strong> La tasa real del crédito incluyendo la comisión de apertura, no sólo el interés de lista. En México es la cifra que la ley obliga a comparar entre créditos.',
+  cat: '<strong>CAT (Costo Anual Total).</strong> La tasa real del crédito incluyendo la comisión de apertura y, si lo hay, el pago final (globo), no sólo el interés de lista. En México es la cifra que la ley obliga a comparar entre créditos.',
   ear: '<strong>Tasa efectiva anual.</strong> El interés real una vez que se compone mes con mes. Siempre es un poco mayor que la tasa nominal de lista.',
   financeVsCash:
     '<strong>¿Financiar o pagar de contado?</strong> Comparamos, en valor de hoy, pagar todo de contado vs. dar enganche y financiar el resto invirtiendo tu dinero a la tasa de oportunidad. Positivo = financiar te conviene (tu dinero rinde más que lo que cuesta el crédito); negativo = de contado sale mejor.',
@@ -88,7 +88,7 @@ export const TIPS = {
   vehicleCondition:
     '<strong>Nuevo vs. usado.</strong> Un usado cuesta menos y deprecia más lento en %, pero suele tener tasa de crédito más alta, mantenimiento mayor y riesgo de reparaciones. Activa la reserva de reparaciones para modelarlo.',
   tradeIn:
-    '<strong>Auto a cuenta (trade-in).</strong> Valor de tu auto actual entregado como parte del pago. Reduce lo que financias o pagas de contado.',
+    '<strong>Auto a cuenta (trade-in).</strong> Valor de tu auto actual entregado como parte del pago. Reduce lo que financias o pagas de contado. Como dejas de tenerlo, su valor sí cuenta en el costo total (TCO), en el CAE y en el costo por km.',
   acquisitionFees:
     '<strong>Gastos de adquisición.</strong> Pagos únicos al comprar: placas/alta vehicular, ISAN o tenencia inicial, revisión mecánica (usados), cambio de propietario/traspaso.',
   sellingCost:
@@ -96,7 +96,7 @@ export const TIPS = {
   repairReserve:
     '<strong>Reserva de reparaciones.</strong> Dinero que apartas al año para fallas fuera del mantenimiento normal. Crece con la edad del auto; importante en usados y fuera de garantía.',
   generalInflation:
-    '<strong>Inflación general de costos.</strong> Cuánto suben al año el seguro, refrendo, mantenimiento y demás gastos (aparte del combustible, que tiene su propia inflación).',
+    '<strong>Inflación general de costos.</strong> Cuánto suben al año el refrendo, el mantenimiento y demás gastos. No aplica a la energía, que tiene su propia inflación, ni al seguro: el monto fijo se mantiene y el de % del valor baja con el auto.',
   depreciationCost:
     '<strong>Costo por depreciación.</strong> Lo que el auto pierde de valor en el horizonte (precio − valor de reventa). Suele ser el costo más grande de tener un auto, aunque no lo "sientas" cada mes.',
   // --- Tax regime of the Uber income ---
@@ -121,7 +121,7 @@ export const TIPS = {
     '<strong>Cuota por km excedente.</strong> Lo que cobra el arrendador por cada kilómetro arriba del límite anual. Para uso intensivo (Uber) esta penalización puede ser fuerte.',
   // --- Insurance as % of value ---
   insuranceMode:
-    '<strong>Cómo cobras el seguro.</strong><br/><strong>Monto fijo:</strong> una prima mensual plana que tú capturas.<br/><strong>% del valor:</strong> la prima anual es un porcentaje del valor del auto, así que BAJA cada año conforme el auto se deprecia (realista para cobertura amplia, donde la prima sigue el valor asegurado).',
+    '<strong>Cómo te cobran el seguro.</strong><br/><strong>Monto fijo:</strong> una prima mensual plana que tú capturas.<br/><strong>% del valor:</strong> la prima anual es un porcentaje del valor del auto, así que BAJA cada año conforme el auto se deprecia (realista para cobertura amplia, donde la prima sigue el valor asegurado).',
   insurancePctOfValue:
     '<strong>Seguro como % del valor/año.</strong> Prima anual como porcentaje del valor depreciado del auto. La cobertura amplia en México suele rondar 3% a 6% del valor asegurado al año; declina conforme el auto pierde valor.',
   // --- Used-car depreciation, warranty, public charging, total loss ---

@@ -149,9 +149,13 @@ export const DecisionTable = ({
             <span key={i} className="scenario-chip">
               <span className="dot" style={{ background: s.color }} />
               {s.name}
-              <span className="x" onClick={() => setSaved(saved.filter((_, j) => j !== i))}>
+              <button
+                className="x"
+                aria-label={`Quitar ${s.name}`}
+                onClick={() => setSaved(saved.filter((_, j) => j !== i))}
+              >
                 ×
-              </span>
+              </button>
             </span>
           ))}
         </div>

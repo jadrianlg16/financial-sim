@@ -4,6 +4,7 @@ export const Segmented = ({ options, value, onChange }) => (
       <button
         key={o.value}
         className={value === o.value ? 'active' : ''}
+        aria-pressed={value === o.value}
         onClick={() => onChange(o.value)}
       >
         {o.label}

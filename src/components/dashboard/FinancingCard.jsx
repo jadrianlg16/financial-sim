@@ -131,8 +131,9 @@ export const FinancingCard = ({ result, inputs }) => {
         compra.
       </p>
       <p style={{ fontSize: 12, color: 'var(--muted)' }}>
-        <strong>Costo de oportunidad:</strong> ese dinero invertido en CETES (~10% anual) generaría
-        aproximadamente <strong>{fmtMXN(result.cashPaid * 0.1 * inputs.horizonYears)}</strong> en{' '}
+        <strong>Costo de oportunidad:</strong> los {fmtMXN(result.upfrontCash)} que sacas el primer
+        día, invertidos a tu tasa de oportunidad ({fmtPct(result.discountAnnual, 1)} anual),
+        generarían aproximadamente <strong>{fmtMXN(result.opportunityCostUpfront)}</strong> en{' '}
         {inputs.horizonYears} años.
       </p>
     </div>

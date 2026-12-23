@@ -54,15 +54,15 @@ a script, or a future server without dragging a rendering framework along.
 | `defaults.js` | `DEFAULT_INPUTS` — the starting scenario: owning the car, with no Uber income |
 | `year.js` | `currentYear()` and `projectionYear()` — the only code that reads the clock |
 | `format.js` | MXN / number / percent formatters and numeric guards (`clamp`, `positive`, …) |
-| `finance.js` | Loan math: `pmt`, amortization tables (standard and balloon), `npv`, `irr`, `solvePeriodicRate`, `equivalentAnnualCost` |
+| `finance.js` | Loan math: `pmt`, amortization tables (standard and balloon), `npv`, `irr`, `pvOfLoanPayments`, `solvePeriodicRate` (both count a balloon's final payment), `equivalentAnnualCost` |
 | `depreciation.js` | `effectiveDepRate`, `depreciatedValue` — resale value over the horizon, aged against the reference year |
 | `energy.js` | `calculateEnergyCost` — per-km energy cost across gasoline / diesel / hybrid / EV |
 | `calculate.js` | **The core model.** Takes one `inputs` object, returns the full result set consumed by every tab |
-| `sensitivity.js` | One-variable-at-a-time swings around the base case, measured on break-even trips (or on net project cost when there is no Uber income) |
-| `monteCarlo.js` | `MC_VARIATIONS` (what varies and by how much), `randomNormal` and `runMonteCarlo` — repeats `calculate()` over randomized inputs (3,000 runs by default in the Monte Carlo tab, 800 for the report's risk band) |
+| `sensitivity.js` | One-variable-at-a-time swings around the base case, over the inputs the scenario really reads, measured on break-even trips (or on net project cost when there is no Uber income) |
+| `monteCarlo.js` | `MC_VARIATIONS` (what varies and by how much), `variationsFor` (the ones that apply to a scenario), `randomNormal` and `runMonteCarlo` — repeats `calculate()` over randomized inputs and returns percentiles of the total cost, the break-even and the net result (3,000 runs by default in the Monte Carlo tab, 800 for the report's risk band) |
 | `aiCase.js` | Builds the research prompt; parses, validates and applies an imported JSON case |
 | `inputSchema.js` | Allowed option values, `INPUT_LIMITS` (horizon ≤ 30 years, loan and lease terms ≤ 120 months), text limits, and the checks for saved inputs, imported sources and source URLs |
-| `compare.js` | Car-preset application (shared by the sidebar and the comparison tab), including each preset's own depreciation, insurance, servicing and tire assumptions; cloning, max cars |
+| `compare.js` | Car presets and the new/used switch (shared by the sidebar and the comparison tab), including each preset's own depreciation, insurance, servicing and tire assumptions, which leave with the car (`dropPresetAssumptions`, also used by the import); cloning, max cars |
 | `operationMode.js` | `applyOperationModeTo`: switches between owning the car and the Uber modes, moving the commercial-use assumptions (insurance, miscellaneous) only while they still hold their defaults |
 | `carDisplay.js` | Human-readable car name from inputs |
 
@@ -145,6 +145,9 @@ explanation should not mean touching a component.
   fixtures carry their own copy of the default inputs, so editing
   `DEFAULT_INPUTS` does not silently rewrite them. After an intended model change,
   run `npx vitest run -u` and review the JSON diff.
+- **Audit cases** (`test/ownershipAudit.test.js`) compare the balloon loan, the
+  trade-in and the electric car's working day with figures worked out payment by
+  payment, outside the model.
 - **Unit tests** cover the finance functions, depreciation, `calculate()`'s internal
   identities per mode, sensitivity, the reference year, the preset logic, the
   input limits, the import, saved-state and sources checks, and the report's text

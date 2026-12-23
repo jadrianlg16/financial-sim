@@ -1,6 +1,7 @@
 // Text the report builds from the model result: labels, the recommendation, the
 // cost breakdown, the narrative appendix and the downloadable Markdown. Plain
 // functions with no React, so the Report components only lay them out.
+import { effectiveDepRate } from '../../domain/depreciation.js';
 import { fmtFixed, fmtMXN, fmtN, fmtPct } from '../../domain/format.js';
 
 /** Human-readable finance type, tax regime and insurance mode. */
@@ -121,13 +122,31 @@ export function buildRecommendation(result, inputs, incomePct) {
 export function horizonBreakdown(result, energyName) {
   const last = result.cashflow[result.cashflow.length - 1] || {};
   return [
-    { name: 'Auto: crédito/efectivo + desembolso inicial', total: last.cCar || 0 },
+    {
+      name: result.isLease
+        ? 'Auto: rentas + pago inicial'
+        : `Auto: crédito/efectivo + desembolso inicial${result.tradeInPaid > 0 ? ' + tu auto a cuenta' : ''}`,
+      total: last.cCar || 0,
+    },
     { name: energyName, total: last.cEnergy || 0 },
     { name: 'Seguro + refrendo/tenencia', total: last.cInsRef || 0 },
     { name: 'Mantenimiento + reparaciones', total: last.cMaint || 0 },
-    { name: 'Otros (datos, lavado, propinas, misc, accesorios)', total: last.cOther || 0 },
+    {
+      name: result.isUberMode
+        ? 'Otros (datos, lavado, propinas, estacionamiento, casetas, misc, accesorios)'
+        : 'Otros (lavado, estacionamiento, casetas, verificación, misc)',
+      total: last.cOther || 0,
+    },
   ].filter((b) => b.total > 0);
 }
+
+/** The depreciation methods and forms of payment, as the report names them. */
+export const DEPRECIATION_LABELS = {
+  declining: 'saldo decreciente',
+  straight: 'línea recta',
+  realistic: 'caída fuerte el primer año',
+};
+export const PURCHASE_LABELS = { cash: 'Contado', credit: 'Crédito', hybrid: 'Mixto' };
 
 /** Rows of the "at a glance" table. */
 export function glanceRows(
@@ -140,7 +159,7 @@ export function glanceRows(
     { k: 'Precio del vehículo', v: fmtMXN(inputs.carPrice) },
     { k: 'Tipo de financiamiento', v: financeLabel },
     result.isLease && { k: 'Renta mensual', v: `${fmtMXN(result.monthlyPayment)}/mes` },
-    result.isBalloon && {
+    result.balloonPayment > 0 && {
       k: `Pago final (globo) en mes ${result.months}`,
       v: fmtMXN(result.balloonPayment),
     },
@@ -170,13 +189,19 @@ export function glanceRows(
  */
 export function buildNarrative(result, inputs, { car, city, vehicleLabel, yearEnd }) {
   const financed = result.financed > 0;
+  const tradeInDesc =
+    result.tradeInPaid > 0 ? `entregando tu auto a cuenta (${fmtMXN(result.tradeInPaid)}) y ` : '';
   const purchaseDesc =
-    inputs.purchaseMode === 'cash'
-      ? `pagado en efectivo en su totalidad (${fmtMXN(inputs.carPrice)})`
+    inputs.purchaseMode === 'cash' || !financed
+      ? `${tradeInDesc}pagando ${fmtMXN(result.cashPaid)} de contado`
       : inputs.purchaseMode === 'hybrid'
-        ? `pagando ${fmtMXN(result.cashPaid)} en efectivo y financiando los restantes ${fmtMXN(result.financed)}`
-        : `con un enganche de ${fmtMXN(result.cashPaid)} (${fmtPct(result.cashPaid / inputs.carPrice, 0)}) ` +
+        ? `${tradeInDesc}pagando ${fmtMXN(result.cashPaid)} en efectivo y financiando los restantes ${fmtMXN(result.financed)}`
+        : `${tradeInDesc}dando un enganche de ${fmtMXN(result.cashPaid)} (${fmtPct(result.cashPaid / inputs.carPrice, 0)}) ` +
           `financiando los restantes ${fmtMXN(result.financed)}`;
+  const leaseDesc =
+    `La conclusión del análisis es arrendar un ${car} (motor ${vehicleLabel?.toLowerCase()}, ` +
+    `modelo ${inputs.carYear}) por ${fmtMXN(result.monthlyPayment)} al mes durante ` +
+    `${result.months} meses, con un pago inicial de ${fmtMXN(result.cashPaid)} que no se recupera.`;
   const purchase = [
     `La conclusión del análisis es adquirir un ${car} ` +
       `(motor ${vehicleLabel?.toLowerCase()}, modelo ${inputs.carYear}) ` +
@@ -207,15 +232,19 @@ export function buildNarrative(result, inputs, { car, city, vehicleLabel, yearEn
       ? `estacionamiento, casetas y verificación (${fmtMXN(result.monthlyOwnershipExtras)}), `
       : '';
   const costs = [
-    `Para evaluar el proyecto en ${city}, consideramos costos mensuales operativos de ` +
+    `Para evaluar el proyecto${city ? ` en ${city}` : ''}, consideramos costos mensuales operativos de ` +
       `${fmtMXN(result.monthlyOpCosts)} que incluyen ${energyWord} (${fmtMXN(result.monthlyFuel)}), ` +
       `seguro (${fmtMXN(result.monthlyIns)}), refrendo/tenencia (${fmtMXN(result.monthlyRefrendo)}), ` +
       `mantenimiento ligado a kilometraje (${fmtMXN(result.monthlyMaint)}), ` +
-      `datos móviles (${fmtMXN(result.monthlyData)}), lavado (${fmtMXN(result.monthlyCarWash)}), ` +
-      `propinas (${fmtMXN(result.monthlyTips)}), ${ownershipExtrasDesc}` +
-      `misceláneos (${fmtMXN(result.monthlyMisc)}) ` +
-      `y accesorios (${fmtMXN(result.monthlyAccess)})`,
-    financed ? `, más la mensualidad del auto de ${fmtMXN(result.monthlyPayment)}` : '',
+      (result.isUberMode ? `datos móviles (${fmtMXN(result.monthlyData)}), ` : '') +
+      (result.isUberMode
+        ? `propinas (${fmtMXN(result.monthlyTips)}), accesorios (${fmtMXN(result.monthlyAccess)}), `
+        : '') +
+      `${ownershipExtrasDesc}misceláneos (${fmtMXN(result.monthlyMisc)}) ` +
+      `y lavado (${fmtMXN(result.monthlyCarWash)})`,
+    result.monthlyPayment > 0
+      ? `, más la ${result.isLease ? 'renta' : 'mensualidad'} del auto de ${fmtMXN(result.monthlyPayment)}`
+      : '',
     `, resultando en un total mensual de ${fmtMXN(result.monthlyTotalOperative)}.`,
     oneTimeDesc,
   ].join('');
@@ -239,31 +268,34 @@ export function buildNarrative(result, inputs, { car, city, vehicleLabel, yearEn
 
   const ending =
     result.remainingDebt === 0
-      ? `el crédito estará completamente pagado, por lo que vender el auto en su valor ` +
-        `estimado de ${fmtMXN(result.actualSalePrice)} se traduce en una ganancia neta directa de ` +
+      ? `${financed ? 'el crédito estará completamente pagado, por lo que ' : ''}vender el auto en su valor ` +
+        `estimado de ${fmtMXN(result.actualSalePrice)} te deja ` +
         `${fmtMXN(result.finalPosition)}.`
       : result.actualSalePrice >= result.remainingDebt
         ? `el crédito tendrá un saldo restante de ${fmtMXN(result.remainingDebt)}. La venta del ` +
-          `auto en ${fmtMXN(result.actualSalePrice)} cubriría dicho saldo y dejaría una ganancia ` +
-          `neta de ${fmtMXN(result.finalPosition)}.`
+          `auto en ${fmtMXN(result.actualSalePrice)} cubriría dicho saldo y te dejaría ` +
+          `${fmtMXN(result.finalPosition)}.`
         : `el crédito tendrá un saldo restante de ${fmtMXN(result.remainingDebt)} mientras que el ` +
           `valor de venta proyectado (${fmtMXN(result.actualSalePrice)}) sería insuficiente, ` +
           `dejando un déficit de ${fmtMXN(Math.abs(result.finalPosition))} que tendría que ` +
           `absorberse de otras fuentes.`;
   const closing = [
     `A lo largo de ${inputs.horizonYears} años, el gasto bruto total del proyecto suma ` +
-      `${fmtMXN(result.totalSpentGross)}; al final se recupera ${fmtMXN(result.terminalRecovery)} ` +
-      `(valor de venta ${fmtMXN(result.actualSalePrice)} menos la deuda viva ` +
-      `${fmtMXN(result.remainingDebt)}), por lo que el costo neto del proyecto es ` +
-      `${fmtMXN(result.totalProjectCost)}`,
+      `${fmtMXN(result.totalSpentGross)}` +
+      (result.isLease
+        ? '; al final devuelves el auto y no hay venta que recupere parte del gasto'
+        : `; al final se recupera ${fmtMXN(result.terminalRecovery)} ` +
+          `(valor de venta ${fmtMXN(result.actualSalePrice)} menos la deuda viva ` +
+          `${fmtMXN(result.remainingDebt)}), por lo que el costo neto del proyecto es ` +
+          `${fmtMXN(result.totalProjectCost)}`),
     result.isUberMode
       ? ` y, sumando los ingresos de Uber, el resultado neto del proyecto es ` +
         `${fmtMXN(result.netProjectResult)}`
       : '',
-    `. Al final del año ${yearEnd}, ${ending}`,
+    result.isLease ? '.' : `. Al final del año ${yearEnd}, ${ending}`,
   ].join('');
 
-  return [purchase, costs, operation, closing];
+  return [result.isLease ? leaseDesc : purchase, costs, operation, closing];
 }
 
 /**
@@ -321,7 +353,7 @@ export function buildMarkdown(result, inputs, ctx) {
   } else {
     financing = `
 ## Pago
-- Compra de contado por ${fmtMXN(result.cashPaid)}. Costo de oportunidad de ese dinero en ${inputs.horizonYears} años a ${fmtPct(result.discountAnnual, 1)}: ${fmtMXN(result.opportunityCostUpfront)}.
+- Compra de contado por ${fmtMXN(result.cashPaid)}. Costo de oportunidad de los ${fmtMXN(result.upfrontCash)} del primer día en ${inputs.horizonYears} años a ${fmtPct(result.discountAnnual, 1)}: ${fmtMXN(result.opportunityCostUpfront)}.
 `;
   }
 
@@ -345,6 +377,7 @@ export function buildMarkdown(result, inputs, ctx) {
 `
       : `
 ## Rango probable (simulación de ${mcRuns} escenarios)
+- Costo total de propiedad — optimista ${fmtMXN(mc.cost.p10)} · probable ${fmtMXN(mc.cost.p50)} · pesimista ${fmtMXN(mc.cost.p90)}.
 - Resultado de liquidación — pesimista ${fmtMXN(mc.fp.p10)} · probable ${fmtMXN(mc.fp.p50)} · optimista ${fmtMXN(mc.fp.p90)}.
 - La dispersión la dominan la reventa (depreciación · factor de venta) y el costo de energía.
 `;
@@ -364,7 +397,7 @@ export function buildMarkdown(result, inputs, ctx) {
     : '';
 
   return `# Análisis de decisión — ${mdInline(car)}
-*${isUsed ? 'Usado/seminuevo' : 'Nuevo'} · ${vehicleLabel} · modelo ${inputs.carYear} · ${mdInline(city)} · horizonte ${inputs.horizonYears} años (${yearStart}–${yearEnd})*
+*${isUsed ? 'Usado/seminuevo' : 'Nuevo'} · ${vehicleLabel} · modelo ${inputs.carYear}${city ? ` · ${mdInline(city)}` : ''} · horizonte ${inputs.horizonYears} años (${yearStart}–${yearEnd})*
 
 ## Recomendación: ${rec.title}
 ${rec.reasons.map((r) => `- ${r}`).join('\n')}
@@ -386,13 +419,13 @@ ${incomePct != null ? `| Peso en tu ingreso | ${fmtPct(incomePct, 1)} |\n` : ''}
 ${breakdown.map((b) => `- ${b.name}: ${fmtMXN(b.total)}`).join('\n')}
 - **Gasto bruto total: ${fmtMXN(result.totalSpentGross)}**
 - Menos recuperación al vender (venta neta − deuda): ${fmtMXN(result.terminalRecovery)}
-- **Costo neto de propiedad (TCO): ${fmtMXN(result.totalProjectCost)}**
+- **Costo neto de propiedad (TCO): ${fmtMXN(result.tcoTotal)}**
 ${uber}
 ${risk}
 ## Supuestos clave
 - Tipo de financiamiento: ${labels.financeLabel}.${taxText} · Seguro: ${labels.insuranceModeLabel}.
 - Tasa de descuento (oportunidad): ${fmtPct(result.discountAnnual, 1)} · Inflación de costos: ${fmtPct(result.generalInflation, 1)}/año.
-- Depreciación: método ${inputs.depreciationMethod} a ${fmtPct(inputs.depreciationRate, 0)}/año · factor de reventa ${inputs.salesFactor.toFixed(2)}× · costo de venta ${fmtPct(result.sellingCostPct, 1)}.
+- Depreciación: ${DEPRECIATION_LABELS[inputs.depreciationMethod] || DEPRECIATION_LABELS.declining} a ${fmtPct(effectiveDepRate(inputs, yearStart), 0)}/año · factor de reventa ${inputs.salesFactor.toFixed(2)}× · costo de venta ${fmtPct(result.sellingCostPct, 1)}.
 ${repairs}- Generado por Auto·Pilot. Valida precios y tasas con fuentes oficiales (fabricante, AMDA, Profeco, CFE, banco).
 ${notes}`;
 }

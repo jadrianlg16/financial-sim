@@ -96,12 +96,18 @@ export const EconomicsFormulas = ({ result, inputs }) => {
               </span>
               <span>j</span>
             </span>{' '}
+            {result.isBalloon && (
+              <>
+                <span className="op">+</span> G · (1+j)<sup>−n</sup>{' '}
+              </>
+            )}
             <span className="op">;</span> CAT = (1+j)<sup>12</sup> − 1
           </div>
           <div className="formula-where">
             <em>j</em> = tasa mensual que iguala lo que REALMENTE recibes (financiado − comisión de
-            apertura) con tus pagos. El CAT incluye la comisión; por eso es mayor que el interés de
-            lista.
+            apertura) con tus pagos
+            {result.isBalloon && ` y el pago final G = ${fmtMXN(result.balloonPayment)}`}. El CAT
+            incluye la comisión; por eso es mayor que el interés de lista.
           </div>
           <div className="formula-substituted">
             Interés lista {fmtPct(inputs.interestRate, 1)} · efectiva {fmtPct(result.ear, 1)} ·{' '}
@@ -119,8 +125,9 @@ export const EconomicsFormulas = ({ result, inputs }) => {
           </div>
           <div className="formula-where">
             Compara, en valor de hoy, pagar de contado vs. financiar invirtiendo tu dinero a la tasa
-            de oportunidad <em>k</em>. Δ &gt; 0 = financiar conviene (tu dinero rinde más que el
-            crédito).
+            de oportunidad <em>k</em>
+            {result.isBalloon && '; los pagos incluyen el pago final (globo)'}. Δ &gt; 0 = financiar
+            conviene (tu dinero rinde más que el crédito).
           </div>
           <div className="formula-substituted">
             Δ = {fmtMXN(result.pvCashPath)} − {fmtMXN(result.pvFinancedPath)} ={' '}
@@ -145,7 +152,9 @@ export const EconomicsFormulas = ({ result, inputs }) => {
             </span>
           </div>
           <div className="formula-where">
-            TCO = costo neto de propiedad; km totales = (km Uber + km personales) × horizonte.
+            TCO = costo neto de propiedad
+            {result.owned && result.tradeInValue > 0 && ' (incluye el valor de tu auto a cuenta)'};
+            km totales = (km Uber + km personales) × horizonte.
           </div>
           <div className="formula-substituted">
             $/km = {fmtMXN(result.tcoTotal)} ÷ {fmtN(result.totalKmHorizon)} km ={' '}
@@ -184,7 +193,7 @@ export const EconomicsFormulas = ({ result, inputs }) => {
             t<sub>carga</sub> <span className="op">=</span>
             <span className="frac">
               <span>
-                km<sub>diarios</sub> / η<sub>eléc</sub>
+                km<sub>del día</sub> / η<sub>eléc</sub>
               </span>
               <span>
                 P<sub>cargador</sub>
@@ -199,10 +208,13 @@ export const EconomicsFormulas = ({ result, inputs }) => {
             <em>
               P<sub>cargador</sub>
             </em>{' '}
-            = potencia del cargador.
+            = potencia del cargador
+            {result.isUberMode &&
+              '. Los km son los de un día de trabajo: los personales más los de Uber de ese día'}
+            .
           </div>
           <div className="formula-substituted">
-            t<sub>carga</sub> = ({fmtN(result.totalDailyKm, 1)} / {inputs.kmPerKwh}) /{' '}
+            t<sub>carga</sub> = ({fmtN(result.workdayKm, 1)} / {inputs.kmPerKwh}) /{' '}
             {inputs.chargerPowerKw} ={' '}
             <strong>{fmtFixed(result.chargingHoursPerDay)} hrs/día</strong>
           </div>
@@ -216,12 +228,12 @@ export const EconomicsFormulas = ({ result, inputs }) => {
             <span className="op">×</span> km/kWh
           </div>
           <div className="formula-where">
-            Si los km diarios superan una carga útil, el plan no se marca viable.
+            Si los km de un día de trabajo superan una carga útil, el plan no se marca viable.
           </div>
           <div className="formula-substituted">
             Rango = {fmtN(result.usableKwh, 1)} kWh × {inputs.kmPerKwh} ={' '}
             <strong>{fmtN(result.dailyRangeKm, 0)} km/día</strong>; uso ={' '}
-            <strong>{fmtN(result.totalDailyKm, 0)} km/día</strong>
+            <strong>{fmtN(result.workdayKm, 0)} km/día</strong>
           </div>
         </div>
       )}

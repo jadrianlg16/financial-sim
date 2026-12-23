@@ -9,9 +9,10 @@ export const ReportRisk = ({ result, mc, mcRuns }) => (
         <h2>Rango probable (simulación de {fmtN(mcRuns, 0)} escenarios)</h2>
         <p style={{ fontSize: 13 }}>
           La recomendación de arriba es el <strong>caso base</strong> (un solo escenario). Aquí
-          movemos al azar las variables inciertas (tarifa, combustible, comisión, mantenimiento,
-          seguro, depreciación…) {fmtN(mcRuns, 0)} veces para ver el <strong>rango</strong> en que
-          caen los resultados: optimista (P10), probable (P50) y pesimista (P90).
+          movemos al azar las variables inciertas ({result.isUberMode ? 'tarifa, comisión, ' : ''}
+          energía, mantenimiento, seguro, depreciación…) {fmtN(mcRuns, 0)} veces para ver el{' '}
+          <strong>rango</strong> en que caen los resultados: optimista (P10), probable (P50) y
+          pesimista (P90).
         </p>
         {result.isUberMode ? (
           <>
@@ -99,32 +100,33 @@ export const ReportRisk = ({ result, mc, mcRuns }) => (
           <>
             <div className="kpi-grid" style={{ marginBottom: 14 }}>
               <div className="kpi accent">
-                <div className="kpi-label">Resultado de liquidación (probable)</div>
-                <div
-                  className="kpi-value mono"
-                  style={{ color: mc.fp.p50 >= 0 ? 'var(--pos)' : 'var(--neg)' }}
-                >
-                  {fmtMXN(mc.fp.p50)}
-                </div>
+                <div className="kpi-label">Costo total (probable)</div>
+                <div className="kpi-value mono">{fmtMXN(mc.cost.p50)}</div>
                 <div className="kpi-sub">
-                  Pesimista {fmtMXN(mc.fp.p10)} · Optimista {fmtMXN(mc.fp.p90)}
+                  Optimista {fmtMXN(mc.cost.p10)} · Pesimista {fmtMXN(mc.cost.p90)}
                 </div>
               </div>
-              <div className="kpi">
-                <div className="kpi-label">Rango (P10 — P90)</div>
-                <div className="kpi-value mono" style={{ fontSize: 18 }}>
-                  {fmtMXN(mc.fp.p10)} — {fmtMXN(mc.fp.p90)}
+              {result.owned && (
+                <div className="kpi">
+                  <div className="kpi-label">Resultado de liquidación (probable)</div>
+                  <div
+                    className="kpi-value mono"
+                    style={{ color: mc.fp.p50 >= 0 ? 'var(--pos)' : 'var(--neg)' }}
+                  >
+                    {fmtMXN(mc.fp.p50)}
+                  </div>
+                  <div className="kpi-sub">
+                    Pesimista {fmtMXN(mc.fp.p10)} · Optimista {fmtMXN(mc.fp.p90)}
+                  </div>
                 </div>
-                <div className="kpi-sub">dispersión del resultado financiero</div>
-              </div>
+              )}
             </div>
             <p style={{ fontSize: 13 }}>
-              En modo de uso personal no hay punto de equilibrio: el riesgo del resultado financiero
-              lo dominan la <strong>reventa</strong> (depreciación × factor de venta) y el{' '}
-              <strong>costo de energía/combustible</strong>. El resultado de liquidación probable es{' '}
-              <strong>{fmtMXN(mc.fp.p50)}</strong>, con un rango entre{' '}
-              <strong>{fmtMXN(mc.fp.p10)}</strong> (pesimista) y{' '}
-              <strong>{fmtMXN(mc.fp.p90)}</strong> (optimista).
+              En modo de uso personal no hay punto de equilibrio: lo incierto es cuánto acabará
+              costándote. Lo probable son <strong>{fmtMXN(mc.cost.p50)}</strong>; en 8 de cada 10
+              simulaciones el costo total queda entre <strong>{fmtMXN(mc.cost.p10)}</strong> y{' '}
+              <strong>{fmtMXN(mc.cost.p90)}</strong>
+              {result.owned && ', según cuánto se deprecie y en cuánto lo vendas'}.
             </p>
           </>
         )}

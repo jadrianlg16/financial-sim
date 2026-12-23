@@ -6,7 +6,12 @@ import { DecisionTable } from './comparison/DecisionTable.jsx';
 import { PositionChart } from './comparison/PositionChart.jsx';
 import { Info } from './ui/Info.jsx';
 import { calculate } from '../domain/calculate.js';
-import { MAX_COMPARE_CARS, applyCarPresetTo, cloneInputs } from '../domain/compare.js';
+import {
+  MAX_COMPARE_CARS,
+  applyCarPresetTo,
+  applyConditionTo,
+  cloneInputs,
+} from '../domain/compare.js';
 import { SCENARIO_COLORS } from '../domain/constants.js';
 import { fmtMXN, num } from '../domain/format.js';
 import { projectionYear } from '../domain/year.js';
@@ -33,6 +38,10 @@ export const Comparison = ({ saved, currentInputs, setSaved }) => {
   const applyPreset = (id, k) =>
     setCars((cs) =>
       cs.map((c) => (c.id === id ? { ...c, inputs: applyCarPresetTo(c.inputs, k) } : c)),
+    );
+  const applyCondition = (id, condition) =>
+    setCars((cs) =>
+      cs.map((c) => (c.id === id ? { ...c, inputs: applyConditionTo(c.inputs, condition) } : c)),
     );
   const addCar = () =>
     setCars((cs) =>
@@ -111,7 +120,7 @@ export const Comparison = ({ saved, currentInputs, setSaved }) => {
   const costRows = [
     { label: 'Precio', get: (r) => r.carPrice, fmt: (r) => fmtMXN(r.carPrice) },
     {
-      label: anyUber || cols.some((c) => c.result.isLease) ? 'Mensualidad / renta' : 'Mensualidad',
+      label: 'Costo mensual total',
       get: (r) => r.monthlyTotalOperative,
       fmt: (r) => fmtMXN(r.monthlyTotalOperative),
     },
@@ -180,6 +189,7 @@ export const Comparison = ({ saved, currentInputs, setSaved }) => {
             carCount={cars.length}
             onField={(k, v) => setCarField(c.id, k, v)}
             onPreset={(k) => applyPreset(c.id, k)}
+            onCondition={(condition) => applyCondition(c.id, condition)}
             onRemove={() => removeCar(c.id)}
           />
         ))}

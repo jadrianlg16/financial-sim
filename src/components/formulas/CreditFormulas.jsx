@@ -5,6 +5,9 @@ import { fmtMXN, fmtPct } from '../../domain/format.js';
 export const CreditFormulas = ({ result, inputs }) => {
   const i = inputs.interestRate / 12;
   const n = result.months;
+  // A lease only counts the rents inside the horizon.
+  const paid = result.isLease ? Math.min(n, Math.round(inputs.horizonYears) * 12) : n;
+  const balloon = result.balloonPayment;
   return (
     <>
       <div className="formula-block">
@@ -116,12 +119,19 @@ export const CreditFormulas = ({ result, inputs }) => {
             </span>
             <span>i</span>
           </span>{' '}
-          <span className="op">+</span> Enganche
+          {balloon > 0 && (
+            <>
+              <span className="op">+</span> B (1 + i)<sup>−n</sup>{' '}
+            </>
+          )}
+          <span className="op">+</span> Enganche <span className="op">+</span> Comisiones
         </div>
-        <div className="formula-where">Trae cada mensualidad futura a valor de hoy.</div>
+        <div className="formula-where">Trae cada pago futuro a valor de hoy.</div>
         <div className="formula-substituted">
-          VP = {fmtMXN(result.monthlyPayment)} × [1−(1+{i.toFixed(5)})^−{n}]/{i.toFixed(5)} +{' '}
-          {fmtMXN(result.cashPaid)} = <strong>{fmtMXN(result.pvTotal)}</strong>
+          VP = {fmtMXN(result.monthlyPayment)} × [1−(1+{i.toFixed(5)})^−{paid}]/{i.toFixed(5)}
+          {balloon > 0 && ` + ${fmtMXN(balloon)} × (1+${i.toFixed(5)})^−${n}`} +{' '}
+          {fmtMXN(result.cashPaid)} + {fmtMXN(result.openingFee)} ={' '}
+          <strong>{fmtMXN(result.pvTotal)}</strong>
         </div>
       </div>
 
@@ -129,10 +139,16 @@ export const CreditFormulas = ({ result, inputs }) => {
         <div className="formula-name">3 · Valor Futuro (VF)</div>
         <div className="formula-eq">
           VF <span className="op">=</span> A <span className="op">×</span> n{' '}
+          {balloon > 0 && (
+            <>
+              <span className="op">+</span> B{' '}
+            </>
+          )}
           <span className="op">+</span> Enganche <span className="op">+</span> Comisiones
         </div>
         <div className="formula-substituted">
-          VF = {fmtMXN(result.monthlyPayment)} × {n} + {fmtMXN(result.cashPaid)} +{' '}
+          VF = {fmtMXN(result.monthlyPayment)} × {paid}
+          {balloon > 0 && ` + ${fmtMXN(balloon)}`} + {fmtMXN(result.cashPaid)} +{' '}
           {fmtMXN(result.openingFee)} = <strong>{fmtMXN(result.fvTotal)}</strong>
         </div>
       </div>

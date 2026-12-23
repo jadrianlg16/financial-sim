@@ -23,7 +23,7 @@ export const CostGroups = ({ inputs, set, mode }) => {
           title={ownershipOnly ? 'Cuánto manejas' : 'Uso personal y desgaste'}
           blurb={
             ownershipOnly
-              ? 'Es la variable que más mueve el costo: de aquí salen gasolina, servicios y llantas, y con ella el costo por kilómetro.'
+              ? 'De lo que más mueve el costo: de aquí salen gasolina, servicios y llantas, y con ella el costo por kilómetro.'
               : 'Si usarás el auto también para tu vida normal (no Uber), agrégalo aquí.'
           }
         >
@@ -135,7 +135,7 @@ export const CostGroups = ({ inputs, set, mode }) => {
         )}
         <div className="field">
           <div className="field-label" style={{ marginBottom: 4 }}>
-            Cómo cobras el seguro <Info text={TIPS.insuranceMode} />
+            Cómo te cobran el seguro <Info text={TIPS.insuranceMode} />
           </div>
           <Segmented
             value={inputs.insuranceMode || 'fixed'}
@@ -257,15 +257,17 @@ export const CostGroups = ({ inputs, set, mode }) => {
               suffix="MXN/mes"
               info={TIPS.refrendo}
             />
-            <Field
-              label="Datos móviles"
-              value={inputs.dataPlan}
-              min={0}
-              max={3000}
-              step={50}
-              onChange={(v) => set('dataPlan', v)}
-              suffix="MXN/mes"
-            />
+            {!ownershipOnly && (
+              <Field
+                label="Datos móviles"
+                value={inputs.dataPlan}
+                min={0}
+                max={3000}
+                step={50}
+                onChange={(v) => set('dataPlan', v)}
+                suffix="MXN/mes"
+              />
+            )}
             <Field
               label="Lavado de auto"
               value={inputs.carWash}
@@ -273,19 +275,25 @@ export const CostGroups = ({ inputs, set, mode }) => {
               max={3000}
               step={50}
               onChange={(v) => set('carWash', v)}
-              suffix="MXN/mes"
+              suffix={
+                ownershipOnly
+                  ? `MXN/mes en Uber · uso propio ≈ ${fmtMXN(inputs.carWash * 0.4)}`
+                  : 'MXN/mes'
+              }
               info={TIPS.carWash}
             />
-            <Field
-              label="Propinas (lavado/servicio)"
-              value={inputs.carWashTips}
-              min={0}
-              max={2000}
-              step={25}
-              onChange={(v) => set('carWashTips', v)}
-              suffix="MXN/mes"
-              info={TIPS.tips}
-            />
+            {!ownershipOnly && (
+              <Field
+                label="Propinas (lavado/servicio)"
+                value={inputs.carWashTips}
+                min={0}
+                max={2000}
+                step={25}
+                onChange={(v) => set('carWashTips', v)}
+                suffix="MXN/mes"
+                info={TIPS.tips}
+              />
+            )}
             <Field
               label="Misceláneos / imprevistos"
               value={inputs.miscellaneous}
@@ -296,15 +304,17 @@ export const CostGroups = ({ inputs, set, mode }) => {
               suffix="MXN/mes"
               info={TIPS.misc}
             />
-            <Field
-              label="Accesorios/gadgets"
-              value={inputs.accessories}
-              min={0}
-              max={2000}
-              step={25}
-              onChange={(v) => set('accessories', v)}
-              suffix="MXN/mes"
-            />
+            {!ownershipOnly && (
+              <Field
+                label="Accesorios/gadgets"
+                value={inputs.accessories}
+                min={0}
+                max={2000}
+                step={25}
+                onChange={(v) => set('accessories', v)}
+                suffix="MXN/mes"
+              />
+            )}
           </>
         )}
       </Group>

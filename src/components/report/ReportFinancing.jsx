@@ -69,8 +69,8 @@ export const ReportFinancing = ({ result, inputs }) => (
         <h2>Pago de contado</h2>
         <p>
           Pagas {fmtMXN(result.cashPaid)} de contado. Recuerda el{' '}
-          <strong>costo de oportunidad</strong>: ese dinero invertido a{' '}
-          {fmtPct(result.discountAnnual, 1)} anual generaría ≈
+          <strong>costo de oportunidad</strong>: los {fmtMXN(result.upfrontCash)} que sacas el
+          primer día, invertidos a {fmtPct(result.discountAnnual, 1)} anual, generarían ≈
           {fmtMXN(result.opportunityCostUpfront)} en {inputs.horizonYears} años. No es dinero
           "gratis" sólo por no pagar intereses.
         </p>

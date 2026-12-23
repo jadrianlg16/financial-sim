@@ -36,8 +36,7 @@ export const Dashboard = ({ result, inputs }) => {
             <div className="verdict-text">Autonomía eléctrica ajustada</div>
             <div className="verdict-sub">
               Manejas {fmtN(result.totalDailyKm)} km/día pero una carga rinde ~
-              {fmtN(result.dailyRangeKm)} km. Esto bloquea la viabilidad hasta ajustar batería,
-              carga, km por viaje o días de trabajo.
+              {fmtN(result.dailyRangeKm)} km: tendrías que recargar a medio día.
             </div>
           </div>
         </div>

@@ -1,5 +1,72 @@
 import { CAR_PRESETS } from './constants.js';
+import { DEFAULT_INPUTS } from './defaults.js';
 import { currentYear } from './year.js';
+
+// Loan rate and repair reserve typical of a used car.
+const USED_RATE = 0.16;
+const USED_REPAIR_RESERVE = 6000;
+
+/**
+ * Switches between new and used and moves the assumptions that go with it
+ * (warranty, repair reserve, loan rate). The rate and the reserve only move while
+ * they still hold the default of the condition being left, so numbers typed by
+ * hand are kept; staying in the same condition changes nothing. It does not mutate.
+ * Shared by the sidebar, the presets and the compare tab.
+ */
+export function applyConditionTo(prev, condition) {
+  if (prev.vehicleCondition === condition) return prev;
+  const next = { ...prev, vehicleCondition: condition };
+  if (condition === 'used') {
+    if (!prev.repairReserveAnnual) next.repairReserveAnnual = USED_REPAIR_RESERVE;
+    if (prev.depreciationMethod === 'straight') next.depreciationMethod = 'declining';
+    // Used-car loans cost more.
+    if (prev.interestRate === DEFAULT_INPUTS.interestRate) next.interestRate = USED_RATE;
+    next.warrantyYearsRemaining = 0; // no factory warranty left
+  } else {
+    if (prev.repairReserveAnnual === USED_REPAIR_RESERVE)
+      next.repairReserveAnnual = DEFAULT_INPUTS.repairReserveAnnual;
+    if (prev.interestRate === USED_RATE) next.interestRate = DEFAULT_INPUTS.interestRate;
+    next.odometerKm = 0;
+    next.warrantyYearsRemaining = DEFAULT_INPUTS.warrantyYearsRemaining;
+  }
+  return next;
+}
+
+// Preset field → the input it sets.
+const PRESET_ASSUMPTIONS = [
+  ['dep', 'depreciationRate'],
+  ['insPct', 'insurancePctOfValue'],
+  ['maint', 'annualMaintenance'],
+  ['tireCost', 'tireSetCost'],
+  ['tireKm', 'tireLifeKm'],
+];
+
+/**
+ * The preset whose assumptions are still in place. A car switched to
+ * "Personalizado" keeps those of the preset it started from; its set of tires tells
+ * which one that was.
+ */
+const presetInPlace = (inputs) =>
+  CAR_PRESETS[inputs.carPreset]?.tireCost
+    ? CAR_PRESETS[inputs.carPreset]
+    : Object.values(CAR_PRESETS).find(
+        (c) => c.tireCost && c.tireCost === inputs.tireSetCost && c.tireKm === inputs.tireLifeKm,
+      ) || {};
+
+/**
+ * Puts back the general defaults for the assumptions that came with the preset being
+ * left: a compact picked after a sports car must not keep the sports car's tires.
+ * Values typed by hand are kept. Used when another car, picked or imported, comes in.
+ */
+export function dropPresetAssumptions(inputs) {
+  const left = presetInPlace(inputs);
+  const next = { ...inputs };
+  for (const [field, key] of PRESET_ASSUMPTIONS)
+    if (left[field] != null && inputs[key] === left[field]) next[key] = DEFAULT_INPUTS[key];
+  if (left.insPct != null && inputs.insurancePctOfValue === left.insPct)
+    next.insuranceMode = DEFAULT_INPUTS.insuranceMode;
+  return next;
+}
 
 // Applies a car preset to an inputs object: price, efficiency, powertrain,
 // condition, year and warranty, the preset's own depreciation, insurance,
@@ -10,39 +77,24 @@ export function applyCarPresetTo(prev, k) {
   if (k === 'custom') return { ...prev, carPreset: 'custom' };
   const c = CAR_PRESETS[k];
   if (!c) return prev;
+  const cond = c.condition || 'new';
   const next = {
-    ...prev,
+    ...applyConditionTo(dropPresetAssumptions(prev), cond),
     carPreset: k,
     carPrice: c.price,
     kmpl: c.kmpl || prev.kmpl,
     vehicleType: c.type,
     plugInHybrid: !!c.plugInHybrid,
-    kmPerKwh: c.kmPerKwh || prev.kmPerKwh,
-    batteryCapacityKwh: c.batteryCapacityKwh || prev.batteryCapacityKwh,
+    kmPerKwh: c.kmPerKwh || DEFAULT_INPUTS.kmPerKwh,
+    batteryCapacityKwh: c.batteryCapacityKwh || DEFAULT_INPUTS.batteryCapacityKwh,
   };
-  const cond = c.condition || 'new';
-  next.vehicleCondition = cond;
   next.carYear = c.year || currentYear();
   next.odometerKm = c.odometerKm || 0;
-  // Used cars have no factory warranty left; new ones come with 3 years.
-  next.warrantyYearsRemaining = cond === 'used' ? 0 : 3;
   // The car's own assumptions. Without them a sports car and a compact were
   // compared with the SAME depreciation, the SAME flat insurance and the SAME
   // tires, which is exactly where their real cost of ownership differs.
-  if (c.dep != null) next.depreciationRate = c.dep;
-  if (c.insPct != null) {
-    next.insuranceMode = 'pctOfValue';
-    next.insurancePctOfValue = c.insPct;
-  }
-  if (c.maint != null) next.annualMaintenance = c.maint;
-  if (c.tireCost != null) next.tireSetCost = c.tireCost;
-  if (c.tireKm != null) next.tireLifeKm = c.tireKm;
-  if (cond === 'used') {
-    if (!prev.repairReserveAnnual) next.repairReserveAnnual = 6000;
-    if (prev.interestRate <= 0.135) next.interestRate = 0.16;
-  } else if (prev.repairReserveAnnual === 6000) {
-    next.repairReserveAnnual = 0;
-  }
+  for (const [field, key] of PRESET_ASSUMPTIONS) if (c[field] != null) next[key] = c[field];
+  if (c.insPct != null) next.insuranceMode = 'pctOfValue';
   return next;
 }
 export const cloneInputs = (i) => JSON.parse(JSON.stringify(i));

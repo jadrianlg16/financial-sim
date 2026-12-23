@@ -6,6 +6,7 @@ import {
   equivalentAnnualCost,
   irr,
   npv,
+  pvOfLoanPayments,
   solvePeriodicRate,
 } from './finance.js';
 import { clamp, nonNegative, num, positive } from './format.js';
@@ -54,6 +55,8 @@ function financingStage(inputs) {
   // A lease is NOT ownership: there is no asset to finance or resell.
   const owned = !isLease;
 
+  // What is left to pay once the trade-in is discounted: no down payment exceeds it.
+  const amountDue = carPrice - tradeInValue;
   let cashPaid, financed;
   if (isLease) {
     // The day-one cash is the lease's upfront payment (not recoverable); the trade-in
@@ -61,17 +64,18 @@ function financingStage(inputs) {
     cashPaid = nonNegative(inputs.leaseDownPayment);
     financed = 0;
   } else if (inputs.purchaseMode === 'cash') {
-    cashPaid = Math.max(0, carPrice - tradeInValue);
+    cashPaid = amountDue;
     financed = 0;
   } else if (inputs.purchaseMode === 'hybrid') {
-    cashPaid = Math.min(nonNegative(inputs.cashAmount), carPrice - tradeInValue);
-    financed = Math.max(0, carPrice - tradeInValue - cashPaid);
+    cashPaid = Math.min(nonNegative(inputs.cashAmount), amountDue);
+    financed = amountDue - cashPaid;
   } else {
-    cashPaid =
+    const downPayment =
       inputs.downPaymentMode === 'percent'
         ? carPrice * clamp(inputs.downPaymentPct, 0, 1)
-        : Math.min(nonNegative(inputs.downPaymentFixed), carPrice);
-    financed = Math.max(0, carPrice - cashPaid - tradeInValue);
+        : nonNegative(inputs.downPaymentFixed);
+    cashPaid = Math.min(downPayment, amountDue);
+    financed = amountDue - cashPaid;
   }
 
   const interestRate = Math.max(-0.95, num(inputs.interestRate));
@@ -114,12 +118,16 @@ function financingStage(inputs) {
     ? leaseMonthly * Math.min(months, horizonMonths) + cashPaid
     : amort.totalPaid + cashPaid + openingFee;
   const timeValueOfMoney = fvTotal - pvTotal;
+  // The trade-in is paid in kind: it never leaves the bank account, but the old car
+  // is gone, so its value is part of what this one costs. A lease takes no trade-in.
+  const tradeInPaid = owned ? tradeInValue : 0;
 
   return {
     carPrice,
     years,
     horizonMonths,
     tradeInValue,
+    tradeInPaid,
     financeType,
     isLease,
     isBalloon,
@@ -150,7 +158,7 @@ function financingStage(inputs) {
  */
 function operatingCostStage(
   inputs,
-  { carPrice, years, cashPaid, openingFee, isUberMode, asOfYear },
+  { carPrice, years, cashPaid, tradeInPaid, openingFee, isUberMode, asOfYear },
 ) {
   const personalKm = nonNegative(inputs.personalKmDaily);
   // Km driven per trip, including the empty legs to pick up the passenger.
@@ -226,6 +234,8 @@ function operatingCostStage(
   // One-time purchase costs: plates/registration, ISAN (new-car tax), inspection, title transfer.
   const acquisitionFees = nonNegative(inputs.acquisitionFees);
   const upfrontCash = cashPaid + openingFee + oneTimeUberCosts + acquisitionFees;
+  // Everything given up on day one: that cash plus the car handed over.
+  const dayOneValue = upfrontCash + tradeInPaid;
 
   return {
     personalKm,
@@ -254,6 +264,7 @@ function operatingCostStage(
     oneTimeUberCosts,
     acquisitionFees,
     upfrontCash,
+    dayOneValue,
   };
 }
 
@@ -296,7 +307,7 @@ function liquidationStage(
 /**
  * Net contribution of one trip (fare minus commission, tax and its variable
  * cost) and the trips per month needed to cover fixed costs, the profit target
- * and whatever part of the day-one cash the final sale does not recover.
+ * and whatever part of the day-one value the final sale does not recover.
  */
 function breakEvenStage(
   inputs,
@@ -305,7 +316,7 @@ function breakEvenStage(
     energyCostPerKm,
     maintCostPerUberKm,
     kmPerTrip,
-    upfrontCash,
+    dayOneValue,
     terminalRecovery,
     horizonMonths,
     monthlyPayment,
@@ -339,8 +350,8 @@ function breakEvenStage(
   const netContributionPerTrip = netRevenuePerTrip - variableCostPerTrip;
 
   // For the whole project to pay for itself, Uber must generate over the horizon
-  // the part of the day-one cash that the final sale (minus debt) does not cover.
-  const projectRecoveryBase = isUberMode ? Math.max(0, upfrontCash - terminalRecovery) : 0;
+  // the part of the day-one value that the final sale (minus debt) does not cover.
+  const projectRecoveryBase = isUberMode ? Math.max(0, dayOneValue - terminalRecovery) : 0;
   const projectRecoveryMonthly = projectRecoveryBase / horizonMonths;
 
   const profitTarget =
@@ -422,7 +433,7 @@ function usageStage(
   const effectiveMaintenance =
     (personalMonthlyKm * maintCostPerKm + uberMonthlyKm * maintCostPerUberKm) * 12;
   const wearMultiplier =
-    isUberMode && personalMonthlyKm + uberMonthlyKm > 0
+    isUberMode && personalMonthlyKm + uberMonthlyKm > 0 && maintCostPerKm > 0
       ? (personalMonthlyKm * maintCostPerKm + uberMonthlyKm * maintCostPerUberKm) /
         ((personalMonthlyKm + uberMonthlyKm) * maintCostPerKm)
       : 1;
@@ -467,6 +478,8 @@ function feasibilityStage(
   inputs,
   {
     isUberMode,
+    personalKm,
+    uberMonthlyKm,
     totalDailyKm,
     yearOneEnergy,
     breakEvenTrips,
@@ -474,19 +487,23 @@ function feasibilityStage(
     fixedMonthlyCosts,
   },
 ) {
-  // Do the daily km fit in one usable battery charge? If not, the driver would have
+  const workDaysPerMonth = positive(inputs.workDaysPerMonth, 1);
+  // Km of a day with a shift: the Uber km only happen on working days, so spreading
+  // them over the 30 days of the month would hide a mid-shift recharge.
+  const workdayKm = personalKm + uberMonthlyKm / workDaysPerMonth;
+  // Do that day's km fit in one usable battery charge? If not, the driver would have
   // to recharge mid-shift and the plan is not marked viable.
   const isEV = inputs.vehicleType === 'electric';
   const usableKwh = nonNegative(inputs.batteryCapacityKwh) * USABLE_BATTERY_FRACTION;
   const dailyRangeKm = isEV ? usableKwh * positive(inputs.kmPerKwh, 1) : Infinity;
-  const evRangeShortfall = isEV && totalDailyKm > dailyRangeKm;
+  const evRangeShortfall = isEV && workdayKm > dailyRangeKm;
 
   // Charging time is taken out of the hours available for driving.
-  const chargingHoursPerDay = yearOneEnergy.chargingTimePerDay || 0;
+  const chargingHoursPerDay =
+    totalDailyKm > 0 ? yearOneEnergy.chargingTimePerDay * (workdayKm / totalDailyKm) : 0;
   const maxHoursPerDay = nonNegative(inputs.maxHoursPerDay);
   const effectiveMaxHoursPerDay = Math.max(0, maxHoursPerDay - chargingHoursPerDay);
   const tripsPerHour = positive(inputs.tripsPerHour, 1);
-  const workDaysPerMonth = positive(inputs.workDaysPerMonth, 1);
   const maxTripsMonth = tripsPerHour * effectiveMaxHoursPerDay * workDaysPerMonth;
 
   const tripsPerDay = isUberMode ? breakEvenTrips / workDaysPerMonth : 0;
@@ -517,6 +534,7 @@ function feasibilityStage(
     isEV,
     usableKwh,
     dailyRangeKm,
+    workdayKm,
     evRangeShortfall,
     chargingHoursPerDay,
     effectiveMaxHoursPerDay,
@@ -561,7 +579,7 @@ function cashflowStage(inputs, ctx) {
     monthlyMisc,
     monthlyAccess,
     monthlyOwnershipExtras,
-    upfrontCash,
+    dayOneValue,
     sellingCostPct,
     terminalRecovery,
     isUberMode,
@@ -642,7 +660,7 @@ function cashflowStage(inputs, ctx) {
         monthlyOwnershipExtras) *
       12 *
       infl;
-    const yearUpfront = y === 1 ? upfrontCash : 0;
+    const yearUpfront = y === 1 ? dayOneValue : 0;
     totalRepairReserve += yearRepair;
     cCar += yearPayment + yearUpfront;
     cEnergy += yearEnergy;
@@ -720,11 +738,13 @@ function economicsStage(inputs, ctx) {
     interestRate,
     months,
     monthlyPayment,
+    balloonPayment,
     leaseMonthly,
     totalInterest,
     openingFee,
     tradeInValue,
     upfrontCash,
+    dayOneValue,
     grossSalePrice,
     terminalRecovery,
     monthlyKm,
@@ -735,18 +755,18 @@ function economicsStage(inputs, ctx) {
   // Opportunity rate: what your money would earn elsewhere (e.g. CETES, Mexican
   // treasury bills). The flows are discounted with it; it is not the loan's rate.
   const discountAnnual = clamp(inputs.discountRate, 0, 1);
-  // Buyer's annual flows (− out, + in): the day-one cash goes at t0 and the last
+  // Buyer's annual flows (− out, + in): the day-one value goes at t0 and the last
   // year adds the terminal recovery (net sale − debt).
-  const annualNet = cashflow.map((c, idx) => c.revenue - (c.costs - (idx === 0 ? upfrontCash : 0)));
+  const annualNet = cashflow.map((c, idx) => c.revenue - (c.costs - (idx === 0 ? dayOneValue : 0)));
   if (annualNet.length) annualNet[annualNet.length - 1] += terminalRecovery;
-  const projectCashflows = [-upfrontCash, ...annualNet];
+  const projectCashflows = [-dayOneValue, ...annualNet];
   const npvProject = npv(discountAnnual, projectCashflows);
   const irrProject = irr(projectCashflows);
   // Present value of the cost of ownership, without income: compares cars and
   // payment methods on the same basis.
-  let pvLifetimeCost = upfrontCash;
+  let pvLifetimeCost = dayOneValue;
   cashflow.forEach((c, i) => {
-    pvLifetimeCost += (c.costs - (i === 0 ? upfrontCash : 0)) / Math.pow(1 + discountAnnual, i + 1);
+    pvLifetimeCost += (c.costs - (i === 0 ? dayOneValue : 0)) / Math.pow(1 + discountAnnual, i + 1);
   });
   pvLifetimeCost -= terminalRecovery / Math.pow(1 + discountAnnual, years);
   const eac = equivalentAnnualCost(pvLifetimeCost, discountAnnual, years);
@@ -766,18 +786,16 @@ function economicsStage(inputs, ctx) {
   // Effective annual rate and CAT (includes the opening fee).
   const ear = financed > 0 ? Math.pow(1 + interestRate / 12, 12) - 1 : 0;
   const catMonthly =
-    financed > 0 ? solvePeriodicRate(financed - openingFee, monthlyPayment, months) : 0;
+    financed > 0
+      ? solvePeriodicRate(financed - openingFee, monthlyPayment, months, balloonPayment)
+      : 0;
   const cat = financed > 0 ? Math.pow(1 + catMonthly, 12) - 1 : 0;
 
   // Finance or pay cash? Both paths in present value at the opportunity rate, with
   // the monthly rate equivalent to the annual one. Positive = financing wins.
   const dM = Math.pow(1 + discountAnnual, 1 / 12) - 1;
   const pvPaymentsAtOpportunity =
-    financed > 0
-      ? dM === 0
-        ? monthlyPayment * months
-        : (monthlyPayment * (1 - Math.pow(1 + dM, -months))) / dM
-      : 0;
+    financed > 0 ? pvOfLoanPayments(monthlyPayment, months, dM, balloonPayment) : 0;
   const pvFinancedPath = cashPaid + openingFee + pvPaymentsAtOpportunity;
   const pvCashPath = Math.max(0, carPrice - tradeInValue);
   const financeVsCashPV = pvCashPath - pvFinancedPath;
@@ -814,6 +832,7 @@ const RESULT_KEYS = [
   'financed',
   'openingFee',
   'oneTimeUberCosts',
+  'tradeInPaid',
   'upfrontCash',
   'monthlyPayment',
   'totalInterest',
@@ -891,6 +910,7 @@ const RESULT_KEYS = [
   'personalKm',
   'personalMonthlyKm',
   'totalDailyKm',
+  'workdayKm',
   'isUberMode',
   'chargingHoursPerDay',
   'effectiveMaxHoursPerDay',
@@ -965,7 +985,7 @@ export function calculate(inputs, { year: asOfYear = currentYear() } = {}) {
   const liquidation = liquidationStage(inputs, { ...financing, asOfYear });
   const trips = breakEvenStage(inputs, { ...financing, ...costs, ...liquidation, isUberMode });
   const usage = usageStage(inputs, { ...financing, ...costs, ...trips, isUberMode });
-  const capacity = feasibilityStage(inputs, { ...trips, ...usage, isUberMode });
+  const capacity = feasibilityStage(inputs, { ...costs, ...trips, ...usage, isUberMode });
   const projection = cashflowStage(inputs, {
     ...financing,
     ...costs,

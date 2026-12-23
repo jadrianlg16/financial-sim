@@ -6,6 +6,7 @@ import {
   stripCodeFences,
 } from '../src/domain/aiCase.js';
 import { calculate } from '../src/domain/calculate.js';
+import { applyCarPresetTo } from '../src/domain/compare.js';
 import { DEFAULT_INPUTS } from '../src/domain/defaults.js';
 
 describe('buildAIPrompt', () => {
@@ -141,5 +142,27 @@ describe('importCaseText', () => {
       ok: false,
       error: expect.stringMatching(/^Error: /),
     });
+  });
+});
+
+describe('importing after a preset', () => {
+  it("does not keep the preset car's tires and insurance", () => {
+    const supra = applyCarPresetTo(DEFAULT_INPUTS, 'supra_30_fe');
+    const { inputs } = applyImportedJson({ vehicle: { name: 'Kia Rio', price: 300000 } }, supra);
+    for (const key of ['tireSetCost', 'tireLifeKm', 'annualMaintenance', 'insuranceMode'])
+      expect(inputs[key]).toBe(DEFAULT_INPUTS[key]);
+  });
+
+  it('reads the tires, parking, tolls and inspection from the JSON', () => {
+    const costs = {
+      tireSetCost: 7000,
+      tireLifeKm: 55000,
+      parkingMonthly: 900,
+      tollsMonthly: 300,
+      verificationAnnual: 700,
+    };
+    const { inputs, ignored } = applyImportedJson({ costs }, DEFAULT_INPUTS);
+    expect(inputs).toMatchObject(costs);
+    expect(ignored).toEqual([]);
   });
 });

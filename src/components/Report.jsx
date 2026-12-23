@@ -33,7 +33,10 @@ const REPORT_MC_RUNS = 800;
 // ============================================================================
 export const Report = ({ result, inputs, sources }) => {
   const car = carDisplayName(inputs);
-  const city = inputs.cityName || CITY_PRESETS[inputs.city]?.name || 'la ciudad';
+  // The city only sets the fares and the Uber demand, so it is left out otherwise.
+  const city = result.isUberMode
+    ? inputs.cityName || CITY_PRESETS[inputs.city]?.name || 'la ciudad'
+    : '';
   const yearStart = currentYear();
   const yearEnd = projectionYear(inputs.horizonYears, yearStart);
   const vehicleLabel = VEHICLE_TYPES[inputs.vehicleType]?.label;
@@ -140,8 +143,8 @@ export const Report = ({ result, inputs, sources }) => {
           textTransform: 'uppercase',
         }}
       >
-        {isUsed ? 'Usado/seminuevo' : 'Nuevo'} · {car} · {vehicleLabel} · {city} · {yearStart}–
-        {yearEnd}
+        {isUsed ? 'Usado/seminuevo' : 'Nuevo'} · {car} · {vehicleLabel}
+        {city && ` · ${city}`} · {yearStart}–{yearEnd}
       </div>
       {inputs.carDescription && (
         <p style={{ fontSize: 13, color: 'var(--muted)', marginTop: 6 }}>

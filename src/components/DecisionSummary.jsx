@@ -70,6 +70,7 @@ export const DecisionSummary = ({ result, inputs }) => {
           <div className="kpi-value mono">{fmtMXN(result.tcoTotal)}</div>
           <div className="kpi-sub">
             {fmtMXN(result.tcoPerYear)}/año · {inputs.horizonYears} años
+            {result.owned && result.tradeInValue > 0 && ' · incluye tu auto a cuenta'}
           </div>
         </div>
         <div className="kpi">
@@ -105,7 +106,9 @@ export const DecisionSummary = ({ result, inputs }) => {
           </div>
           <div className="kpi-value mono">{fmtMXN(result.depreciationCost)}</div>
           <div className="kpi-sub">
-            {fmtPct(result.depreciationCost / Math.max(1, result.carPrice), 0)} del precio se esfuma
+            {result.isLease
+              ? 'no aplica: no eres dueño'
+              : `${fmtPct(result.depreciationCost / Math.max(1, result.carPrice), 0)} del precio se esfuma`}
           </div>
         </div>
         {financed && (

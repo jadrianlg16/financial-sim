@@ -23,9 +23,18 @@ export const Verdict = ({ result, inputs }) => {
             <span className="mono">{fmtMXN(result.monthlyTotalOperative)}</span>/mes
           </div>
           <div className="verdict-sub">
-            En {inputs.horizonYears} años gastarás {fmtMXN(result.totalSpentGross)} en total. Al
-            vender el auto recuperas {fmtMXN(result.terminalRecovery)} (venta − deuda), dejando un
-            costo neto de <strong>{fmtMXN(result.totalProjectCost)}</strong>.
+            En {inputs.horizonYears} años gastarás {fmtMXN(result.totalSpentGross)} en total
+            {result.tradeInPaid > 0 &&
+              `, contando tu auto a cuenta (${fmtMXN(result.tradeInPaid)})`}
+            .{' '}
+            {result.isLease ? (
+              'Al final devuelves el auto: no hay nada que vender.'
+            ) : (
+              <>
+                Al vender el auto recuperas {fmtMXN(result.terminalRecovery)} (venta − deuda),
+                dejando un costo neto de <strong>{fmtMXN(result.totalProjectCost)}</strong>.
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -69,9 +78,9 @@ export const Verdict = ({ result, inputs }) => {
         <div>
           <div className="verdict-text">La autonomía eléctrica no alcanza</div>
           <div className="verdict-sub">
-            El plan requiere {fmtN(result.totalDailyKm)} km/día, pero una carga útil rinde ~
-            {fmtN(result.dailyRangeKm)} km. Ajusta batería, km por viaje, días u horas antes de
-            considerarlo viable.
+            El plan requiere {fmtN(result.workdayKm)} km por día de trabajo, pero una carga útil
+            rinde ~{fmtN(result.dailyRangeKm)} km. Ajusta batería, km por viaje, días u horas antes
+            de considerarlo viable.
           </div>
         </div>
       </div>

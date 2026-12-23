@@ -117,7 +117,9 @@ export const MC_VARIATIONS = [
   { key: 'miscellaneous', group: 'costs', label: 'misceláneos', spread: '±35%', rel: 0.35, min: 0 },
   // Car value
   {
+    // A used car depreciates at its own rate, so that is the one that varies.
     key: 'depreciationRate',
+    usedKey: 'usedDepreciationRate',
     group: 'value',
     label: 'depreciación',
     spread: '±4 puntos %',
@@ -135,9 +137,37 @@ export const MC_VARIATIONS = [
   },
 ];
 
+const isLeased = (inputs) => inputs.purchaseMode === 'credit' && inputs.financeType === 'lease';
+
+/**
+ * The rows of MC_VARIATIONS that can change this scenario's result: no fares without
+ * Uber, only the energy the car uses, only the insurance mode in place, and no resale
+ * in a lease. For display; every run still draws the whole table, so the order of the
+ * random draws does not depend on the scenario.
+ */
+export function variationsFor(inputs) {
+  const electric = inputs.vehicleType === 'electric';
+  const plugIn = inputs.vehicleType === 'hybrid' && inputs.plugInHybrid;
+  const applies = {
+    fuelPrice: inputs.vehicleType === 'gasoline' || inputs.vehicleType === 'hybrid',
+    dieselPrice: inputs.vehicleType === 'diesel',
+    electricityPrice: electric || plugIn,
+    kmPerKwh: electric || plugIn,
+    monthlyInsurance: inputs.insuranceMode !== 'pctOfValue',
+    insurancePctOfValue: inputs.insuranceMode === 'pctOfValue',
+    depreciationRate: !isLeased(inputs) || inputs.insuranceMode === 'pctOfValue',
+    salesFactor: !isLeased(inputs),
+  };
+  return MC_VARIATIONS.filter(
+    (v) => (v.group !== 'income' || inputs.operationMode !== 'no-uber') && applies[v.key] !== false,
+  );
+}
+
 /**
  * Re-runs calculate() `iterations` times with randomized inputs and summarizes
- * break-even trips, liquidation value and net result (P10/P50/P90, histogram).
+ * break-even trips, liquidation value, net result and total cost of ownership
+ * (P10/P50/P90). The histogram is of break-even trips, or of the cost of ownership
+ * when there is no Uber income and therefore no trips.
  * Pass `{ rng }` to make a run reproducible; every random draw goes through it.
  */
 export function runMonteCarlo(inputs, iterations = 3000, { rng = Math.random, year } = {}) {
@@ -149,7 +179,8 @@ export function runMonteCarlo(inputs, iterations = 3000, { rng = Math.random, ye
   // recovery (already 0): it is turned off so it does not distort the tail.
   const horizonYears = clampInput('horizonYears', Math.round(positive(inputs.horizonYears, 1)));
   const pAnnual = clamp(inputs.theftLossProbAnnual, 0, 0.5);
-  const isLeaseMC = inputs.purchaseMode === 'credit' && inputs.financeType === 'lease';
+  const isLeaseMC = isLeased(inputs);
+  const isUsed = inputs.vehicleCondition === 'used';
   const totalLossProb =
     isLeaseMC || pAnnual <= 0 ? 0 : clamp(1 - Math.pow(1 - pAnnual, horizonYears), 0, 0.95);
   // Full-coverage deductible (share of the insured value that is NOT paid out).
@@ -160,7 +191,9 @@ export function runMonteCarlo(inputs, iterations = 3000, { rng = Math.random, ye
   );
   for (let i = 0; i < iterations; i++) {
     const sim = { ...inputs };
-    for (const { key, rel, abs, min = -Infinity, max = Infinity } of MC_VARIATIONS) {
+    for (const v of MC_VARIATIONS) {
+      const { rel, abs, min = -Infinity, max = Infinity } = v;
+      const key = isUsed && v.usedKey ? v.usedKey : v.key;
       const mean = inputs[key];
       const std = rel != null ? Math.abs(mean) * rel : abs;
       sim[key] = Math.min(max, Math.max(min, normal(mean, std)));
@@ -168,6 +201,7 @@ export function runMonteCarlo(inputs, iterations = 3000, { rng = Math.random, ye
     const c = calculate(sim, { year });
     let finalPos = c.liquidationPosition;
     let net = c.netProjectResult;
+    let cost = c.tcoTotal;
     // Was there a total loss in this run? (only when owned)
     if (c.owned && totalLossProb > 0 && rng() < totalLossProb) {
       // Insurance payout ≈ depreciated insured value at a representative point of the
@@ -184,9 +218,10 @@ export function runMonteCarlo(inputs, iterations = 3000, { rng = Math.random, ye
       const payout = Math.max(0, insuredValue * (1 - deductiblePct));
       const tlRecovery = payout - c.remainingDebt; // terminal recovery under a total loss
       net = net - c.terminalRecovery + tlRecovery;
+      cost = cost + c.terminalRecovery - tlRecovery;
       finalPos = tlRecovery;
     }
-    results.push({ be: c.breakEvenTrips, feasible: c.feasible ? 1 : 0, finalPos, net });
+    results.push({ be: c.breakEvenTrips, feasible: c.feasible ? 1 : 0, finalPos, net, cost });
   }
   const beSorted = results
     .map((r) => r.be)
@@ -197,17 +232,19 @@ export function runMonteCarlo(inputs, iterations = 3000, { rng = Math.random, ye
     .map((r) => r.net)
     .filter(isFinite)
     .sort((a, b) => a - b);
+  const costSorted = results.map((r) => r.cost).sort((a, b) => a - b);
   const feasibleRate = results.reduce((a, r) => a + r.feasible, 0) / results.length;
   const q = (arr, p) => (arr.length ? arr[Math.floor(arr.length * p)] : NaN);
-  // beSorted is ascending, so its ends are the extremes (no spread of 10,000 arguments).
-  const min = beSorted.length ? beSorted[0] : 0,
-    max = beSorted.length ? beSorted[beSorted.length - 1] : 0;
+  const histValues = inputs.operationMode === 'no-uber' ? costSorted : beSorted;
+  // Ascending, so its ends are the extremes (no spread of 10,000 arguments).
+  const min = histValues.length ? histValues[0] : 0,
+    max = histValues.length ? histValues[histValues.length - 1] : 0;
   const bins = 24;
   const binSize = (max - min) / bins || 1;
   const hist = Array(bins)
     .fill(0)
     .map((_, i) => ({ rangeLabel: Math.round(min + i * binSize), count: 0 }));
-  beSorted.forEach((v) => {
+  histValues.forEach((v) => {
     const idx = Math.min(bins - 1, Math.floor((v - min) / binSize));
     hist[idx].count++;
   });
@@ -230,6 +267,12 @@ export function runMonteCarlo(inputs, iterations = 3000, { rng = Math.random, ye
       p50: q(netSorted, 0.5),
       p90: q(netSorted, 0.9),
       mean: netSorted.reduce((a, b) => a + b, 0) / Math.max(1, netSorted.length),
+    },
+    cost: {
+      p10: q(costSorted, 0.1),
+      p50: q(costSorted, 0.5),
+      p90: q(costSorted, 0.9),
+      mean: costSorted.reduce((a, b) => a + b, 0) / Math.max(1, costSorted.length),
     },
     totalLossProb, // cumulative probability of a total loss over the horizon
     hist,

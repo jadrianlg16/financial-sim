@@ -63,11 +63,7 @@ body {
 }
 @media (max-width: 1000px) {
   .layout {
-    grid-template-columns: 1fr;
-  }
-  .sidebar {
-    position: relative;
-    max-height: none;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .sidebar {
@@ -89,6 +85,57 @@ body {
 .main {
   padding: 28px 36px 80px;
   min-width: 0;
+}
+.mobile-bar {
+  display: none;
+}
+/* After the base rules above, or those would win: a sidebar that stayed sticky
+   would cover the results on a phone. */
+@media (max-width: 1000px) {
+  .sidebar {
+    position: relative;
+    max-height: none;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 28px;
+  }
+  .main {
+    padding-bottom: 110px;
+  }
+  .mobile-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--line-2);
+    box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.06);
+  }
+  .mobile-bar-cost {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .mobile-bar-cost strong {
+    font-size: 16px;
+    color: var(--ink);
+  }
+}
+@media (max-width: 600px) {
+  .main {
+    padding: 20px 14px 110px;
+  }
+}
+@media print {
+  .mobile-bar {
+    display: none;
+  }
 }
 .brand-row {
   display: flex;
@@ -483,6 +530,10 @@ body {
 .tbl tr:last-child td {
   border-bottom: none;
 }
+/* A table wider than its card scrolls inside it instead of widening the page. */
+.tbl-scroll {
+  overflow-x: auto;
+}
 .tbl .num {
   text-align: right;
 }
@@ -509,6 +560,11 @@ body {
   border-radius: 50%;
 }
 .scenario-chip .x {
+  padding: 0 2px;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
   cursor: pointer;
   opacity: 0.5;
   margin-left: 2px;
@@ -669,44 +725,33 @@ pre.json-out {
   background: var(--accent);
   color: white;
 }
-.info:hover .info-tip {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateX(-50%) translateY(0);
-}
 .info-tip {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%) translateY(4px);
+  position: fixed;
   background: var(--ink);
   color: var(--bg);
   padding: 10px 12px;
   border-radius: 4px;
   font-size: 11.5px;
   line-height: 1.55;
-  font-weight: 400;
-  width: 260px;
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    opacity 0.15s,
-    transform 0.15s;
-  z-index: 1000;
-  text-transform: none;
-  letter-spacing: normal;
-  text-align: left;
   font-family: 'Manrope', sans-serif;
+  width: 260px;
+  pointer-events: none;
+  animation: tip-in 0.15s;
+  z-index: 1000;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
 }
-.info-tip::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  border: 5px solid transparent;
-  border-top-color: var(--ink);
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
+}
+/* On a phone the tip is a sheet above the bottom bar. The !important beats the
+   position that Info.jsx works out for wider screens. */
+@media (max-width: 600px) {
+  .info-tip {
+    inset: auto 14px calc(76px + env(safe-area-inset-bottom)) !important;
+    width: auto;
+  }
 }
 .info-tip strong {
   color: white;
@@ -791,4 +836,9 @@ pre.json-out {
 .stress-badge.bad {
   background: #f5dada;
   color: var(--neg);
+}
+@media (max-width: 600px) {
+  .card {
+    padding: 16px 14px;
+  }
 }
